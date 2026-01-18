@@ -45,6 +45,69 @@ h1, h2, h3, .hof-title, .friend-header, .category-header {
   letter-spacing: -0.5px;
 }
 
+/* --- LINKS SECTION --- */
+.links-section {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    margin-bottom: 50px;
+    flex-wrap: wrap; /* Stacks on mobile */
+}
+
+.link-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    background: rgba(255, 255, 255, 0.05); /* Glass effect */
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 15px 25px;
+    border-radius: 12px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    min-width: 200px;
+    backdrop-filter: blur(5px);
+}
+
+.link-card:hover {
+    transform: translateY(-3px);
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Spotify Specific Hover */
+.link-card.spotify:hover {
+    box-shadow: 0 4px 20px rgba(29, 185, 84, 0.3); /* Spotify Green Glow */
+    border-color: #1DB954;
+}
+
+/* Drive Specific Hover */
+.link-card.drive:hover {
+    box-shadow: 0 4px 20px rgba(66, 133, 244, 0.3); /* Google Blue Glow */
+    border-color: #4285F4;
+}
+
+.link-icon {
+    font-size: 1.8rem;
+}
+
+.link-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.link-title {
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.1rem;
+    font-family: var(--font-heading); /* Uses your header font */
+}
+
+.link-sub {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.85rem;
+    margin-top: 2px;
+}
+
 /* HALL OF FAME CARDS */
 
 /* HALL OF FAME HEADER (The missing piece) */
