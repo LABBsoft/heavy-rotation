@@ -22,7 +22,8 @@ colors: {
         "Luciano Abbott": "#CFD8DC",// Blue Grey
         "Avery Cole": "#F0F4C3",    // Lime Cream
         "David Wesley-James": "#F0F4C3",    // Lime Cream
-        "Ryan Kasor": "#DCEDC8"     // Moss Mist
+        "Ryan Kasor": "#DCEDC8",     // Moss Mist
+        "Gabriela Garzon": "#FFCC80"
     },
     defaultColor: "#eee"
 };
