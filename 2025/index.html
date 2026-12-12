@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Heavy Rotation | 2025</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Oswald:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <div class="night-sky">
+      <div class="stars"></div>
+      <div class="twinkling"></div>
+      <div class="cloud-container">
+        <div class="cloud"></div>
+      </div>
+    </div>
+
+    <div class="container">
+      <header>
+        <h1><span class="record-icon"></span> HEAVY ROTATION</h1>
+        <div class="subtitle">The 2025 Collective Yearbook</div>
+      </header>
+
+      <section class="intro-section">
+        <div class="intro-text">
+          <p>
+            Thank you so much to everyone who contributed to this project! It’s
+            been a lot of fun seeing what everyone was into this past year.
+          </p>
+
+          <p>
+            This page is meant to be a fun time capsule of our favorites from
+            2025.
+          </p>
+        </div>
+      </section>
+
+      <div class="links-section">
+        <a
+          href="https://open.spotify.com/playlist/18CuN00ylWAyi2dI10PI8U?si=9e017b3158fb49cd"
+          target="_blank"
+          class="link-card spotify"
+        >
+          <span class="link-icon">🎵</span>
+          <div class="link-text">
+            <span class="link-title">2025 Playlist</span>
+            <span class="link-sub">Listen on Spotify</span>
+          </div>
+        </a>
+
+        <a
+          href="https://drive.google.com/file/d/1PNnfL76XUs65rW7zRiXcmzPxvL1rIbQF/view?usp=sharing"
+          target="_blank"
+          class="link-card drive"
+        >
+          <span class="link-icon">📂</span>
+          <div class="link-text">
+            <span class="link-title">Photo Album</span>
+            <span class="link-sub">Download from Drive</span>
+          </div>
+        </a>
+      </div>
+
+      <section class="highlights-section">
+        <div class="hof-header">
+          <h3 class="hof-title">2025's Hall of Fame</h3>
+          <p class="hof-subtitle">These standouts had three mentions each</p>
+        </div>
+        <div id="highlight-cards" class="highlight-grid"></div>
+      </section>
+
+      <div class="view-controls">
+        <button
+          id="btn-person"
+          class="toggle-btn active"
+          onclick="switchView('person')"
+        >
+          By Person
+        </button>
+        <button
+          id="btn-category"
+          class="toggle-btn"
+          onclick="switchView('category')"
+        >
+          By Category
+        </button>
+      </div>
+
+      <div id="main-feed"></div>
+    </div>
+  </body>
+</html>

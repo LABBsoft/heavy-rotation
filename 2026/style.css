@@ -1,0 +1,72 @@
+:root {--accent:#ff612e;--edge:4.35vw;color:#fff9ee;background:#060710;font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
+*{box-sizing:border-box}
+body{margin:0}
+main{position:fixed;inset:0;user-select:none;overflow:hidden}
+#sky{position:absolute;inset:0;background:#060710;touch-action:none;cursor:grab}
+#sky:active{cursor:grabbing}
+canvas{display:block}
+main:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#030410ad,transparent 16%,transparent 85%,#04051093 95%,#040510cb);pointer-events:none}
+header,footer{display:flex;align-items:center;justify-content:space-between;position:absolute;left:var(--edge);right:var(--edge);z-index:1;pointer-events:none}
+header{top:4.6vh}
+footer{bottom:5.6vh}
+.brand,nav,.hint,.label,.wave,button{display:flex;align-items:center}
+.brand{font-size:15px;letter-spacing:.045em;gap:10px}
+.brand svg{width:60px;margin-left:-6px;margin-right:4px}
+i{font-style:normal;color:var(--accent)}
+button,a{font:inherit;letter-spacing:inherit;color:inherit;text-transform:inherit;cursor:pointer;pointer-events:auto}
+button{background:none;border:none;padding:0;justify-content:center;min-height:42px;transition:color .25s,border-color .25s,background .25s}
+button svg,.hint svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.5}
+button:hover,a:hover{color:var(--accent)}
+nav{gap:24px}
+.divider{height:20px;width:1px;background:#ffffff4a}
+.wave{gap:3px;height:20px;margin-right:12px}
+b{height:5px;width:2px;background:var(--accent)}
+b:nth-child(2){height:13px;animation-delay:-.3s}
+b:nth-child(3){height:19px;animation-delay:-.6s}
+b:nth-child(4){height:10px;animation-delay:-.18s}
+[aria-pressed=true] b{animation-name:pulse;animation-iteration-count:infinite;animation-duration:.8s}
+@keyframes pulse{50%{height:3px}80%{height:16px}}
+section{position:absolute;left:7.25%;top:49%;transform:translateY(-50%);pointer-events:none;z-index:1;transition:opacity .4s}
+.label{gap:16px;letter-spacing:.2em;font-size:clamp(11px,.94vw,16px)}
+.label:before{content:"";background:var(--accent);width:38px;height:2px}
+h1,h2{font:400 min(13.6vw,22vh)/.99 Anton,sans-serif;letter-spacing:-.017em;margin:2.6vh 0 0 -.027em}
+h1 svg{width:.43em;margin-left:.09em;vertical-align:top;margin-top:.044em;color:var(--accent)}
+.circle{border:1px solid #fff9ee80;border-radius:50%;width:49px;height:49px}
+.circle:hover{background:#fff9ee;color:black}
+.hint{position:absolute;left:0;gap:12px;white-space:nowrap;font-size:11px;letter-spacing:.15em;transition:opacity .4s}
+.hint svg{width:32px}
+#info{margin-left:auto;gap:18px;text-align:right;font-size:14px}
+small{display:block;opacity:.72;margin-top:4px;font-size:10px}
+.info{font:italic 17px Georgia;letter-spacing:0;border:1px solid #fff9ee99;width:24px;line-height:22px;text-align:center;border-radius:50%}
+.exploring section,.exploring span.hint{opacity:0}
+#reset{border-radius:24px;background:#070711a8;border:1px solid #ffffff74;padding:0 17px}
+#reset svg{width:18px}
+#reset:hover{border-color:var(--accent)}
+
+@media(max-height:450px){.hint{bottom:0;font-size:9px}#reset{padding:0 6px}}
+dialog{width:min(420px,90vw);padding:40px 30px;background:#090a13ed;color:inherit;border:1px solid #ffffff45;border-radius:12px}
+dialog::backdrop{background:#04051394;backdrop-filter:blur(6px)}
+#close{position:absolute;right:14px;top:14px;width:38px;height:38px;min-height:0}
+h2{font-size:54px;margin-top:36px}
+p{letter-spacing:.01em;line-height:1.6;text-transform:none;font-size:14px}
+a{display:inline-block;color:var(--accent);margin-top:12px}
+@media(max-width:800px){
+ :root{--edge:5.5vw;font-size:10px}
+ nav{gap:14px}.brand{font-size:12px;gap:6px}.brand svg{width:48px}
+
+ #info{gap:10px;font-size:12px}small{font-size:9px}
+ .hint{font-size:10px}
+}
+@media(max-aspect-ratio:4/5){
+ section{left:6%;top:47%}h1{font-size:25.2vw;margin-top:18px}
+ .label{font-size:10px;gap:10px}.label:before{width:26px}
+ footer{bottom:4vh}
+}
+@media(max-width:520px){
+ #info{font-size:10px;letter-spacing:.04em;gap:7px}
+ .hint{gap:7px;letter-spacing:.06em;font-size:9px}
+ .hint svg{width:24px}
+ #reset{padding:0 11px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}

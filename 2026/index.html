@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070811">
+  <link rel="icon" href="./icon.svg">
+  <title>Heavy Rotation — 2026</title>
+  <link rel="preload" crossorigin as="image" href="./orion.webp">
+</head>
+<body>
+  <main>
+    <div id="sky" aria-hidden="true"></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="-31 -24 62 48" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <g transform="rotate(-32)">
+            <circle r="20"/><circle r="15.5"/><circle r="11"/>
+            <circle r="5.6" fill="var(--accent)" stroke="none"/>
+            <ellipse rx="32" ry="6.5" stroke-width="1.6"/>
+          </g>
+        </svg>
+        HR <i>/</i> 2026
+      </div>
+      <nav>
+        <button id="sound" aria-pressed="false"><span class="wave"><b></b><b></b><b></b><b></b><b></b></span><span>Sound off</span></button>
+        <span class="divider"></span>
+        <button id="expand" aria-label="Enter fullscreen">
+          <svg viewBox="0 0 24 24"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg>
+        </button>
+      </nav>
+    </header>
+    <section>
+      <div class="label">The Collective Yearbook</div>
+      <h1>HEAVY<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="M0-50V50M-50 0H50M-35-35L35 35M35-35L-35 35" stroke="currentColor" stroke-width="14"/></svg><br>ROTATION</h1>
+    </section>
+    <footer>
+      <span class="hint"><svg viewBox="0 0 32 24"><path d="M1 12H31 M6 7L1 12L6 17 M26 7L31 12L26 17"/><circle cx="16" cy="12" r="4" fill="#111"/></svg>Drag to explore</span>
+      <button id="reset" class="hint" hidden><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset view</button>
+      <button id="info" aria-label="View photograph credits"><span aria-live="polite"><span id="name">Orion Nebula</span><small>Roman / WFI</small></span><span class="info">i</span></button>
+    </footer>
+  </main>
+  <dialog>
+    <button class="circle" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5"/></svg></button>
+    <div class="label">Sky photography</div>
+    <h2>Orion Nebula</h2>
+    <p id="instrument">Nancy Grace Roman Space Telescope · Wide Field Instrument</p>
+    <p id="credit">NASA, STScI, Caltech/IPAC. Image processing by Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Alyssa Pagan (STScI), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC).</p>
+    <a href="https://science.nasa.gov/missions/roman-space-telescope/nasas-roman-image-of-orion-nebula-showcases-widespread-star-birth/" target="_blank" rel="noopener">Original image ↗</a>
+  </dialog>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
