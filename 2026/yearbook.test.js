@@ -8,6 +8,7 @@ import test from 'node:test'
 import { openDatabase } from './database.js'
 import { importEdition } from './import.js'
 import { createServer } from './server.js'
+import { prepareAudience } from './yearbook-api.js'
 
 const manifest = fileURLToPath(new URL('./fixtures/edition.json', import.meta.url))
 
@@ -105,8 +106,10 @@ test('local fixture viewers see only current, edition-scoped grants and membersh
     INSERT INTO editions VALUES (2027, 1, 1);
     INSERT INTO people VALUES (2027, 'sam', 'Sam'), (2027, 'dad', 'Dad');
     INSERT INTO submissions VALUES (2027, 'sam', 0, 'Next year');
+    INSERT INTO grants VALUES (2027, 'dad', 'sam');
   `)
-  assert.equal(db.prepare('SELECT count(*) AS count FROM access_paths WHERE year = 2027').get().count, 0)
+  assert.deepEqual(prepareAudience(db).roster(2027, 'dad', 'other-stars').map(person => person.blurb), ['Next year'])
+  assert.deepEqual(await groups(dad), [['other-stars', 1]])
   db.exec('UPDATE editions SET published = 0 WHERE year = 2026')
   assert.deepEqual(await groups(dad), [])
   await get('/2026/groups/other-stars', dad, 404)

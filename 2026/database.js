@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url'
 
 export const defaultDataDir = fileURLToPath(new URL('../.heavy-rotation-data/', import.meta.url))
 export const fixtureDataDir = join(defaultDataDir, 'fixtures')
+export const databaseFilename = 'heavy-rotation.sqlite'
 
 export function openDatabase(dataDir) {
-  const db = new DatabaseSync(join(dataDir, 'heavy-rotation.sqlite'), { timeout: 5000 })
+  const db = new DatabaseSync(join(dataDir, databaseFilename), { timeout: 5000 })
   try {
     db.exec(`
       CREATE TABLE IF NOT EXISTS editions (
@@ -65,17 +66,6 @@ export function openDatabase(dataDir) {
       ) STRICT, WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS sessions_invitation ON sessions (invitation_digest);
       CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
-      CREATE VIEW IF NOT EXISTS access_paths AS
-        SELECT s.year, v.person_id AS viewer_id, s.person_id, m.group_id
-        FROM submissions s
-        JOIN memberships m USING (year, person_id)
-        JOIN memberships v USING (year, group_id)
-        JOIN editions e USING (year)
-        WHERE e.published = 1
-        UNION ALL
-        SELECT g.year, g.viewer_id, g.person_id, NULL
-        FROM grants g JOIN editions e USING (year)
-        WHERE e.published = 1;
     `)
     return db
   } catch (error) {
