@@ -1,4 +1,7 @@
 import { registerAuth, year } from './auth.js'
+import { createReadStream } from 'node:fs'
+import { join } from 'node:path'
+import { hasHiRes, photoFormats, resolvedVariant, revisionPath } from './photo-storage.js'
 
 const otherStars = { id: 'other-stars', name: 'Other Stars', seed: 173, tint: '#ffcdf0' }
 const cookie = 'hr_test_viewer'
@@ -51,7 +54,8 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
   const groupRoster = prepareRoster('a.group_id = ?')
   const otherRoster = prepareRoster(otherPaths)
   const photo = prepare(`
-    SELECT p.mime, p.bytes FROM photos p
+    SELECT p.id, p.mime, p.bytes, f.revision, f.variants
+    FROM photos p LEFT JOIN photo_files f USING (id)
     WHERE p.id = ? AND p.year = ? AND EXISTS (
       SELECT 1 FROM access_paths a
       WHERE a.year = p.year AND a.person_id = p.person_id AND a.viewer_id = ?
@@ -74,7 +78,7 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
   }
 }
 
-export function registerYearbook(app, db, { testViewers, production }) {
+export function registerYearbook(app, db, { testViewers, production, dataDir }) {
   const audience = prepareAudience(db)
   const people = db.prepare(`
     SELECT p.id, p.name FROM people p JOIN editions e USING (year)
@@ -88,7 +92,8 @@ export function registerYearbook(app, db, { testViewers, production }) {
     SELECT title, kind FROM favourites WHERE year = ? AND person_id = ? ORDER BY position
   `)
   const photos = db.prepare(`
-    SELECT id FROM photos WHERE year = ? AND person_id = ? ORDER BY position
+    SELECT id, variants FROM photos LEFT JOIN photo_files USING (id)
+    WHERE year = ? AND person_id = ? ORDER BY position
   `)
 
   app.register(async api => {
@@ -141,16 +146,43 @@ export function registerYearbook(app, db, { testViewers, production }) {
     api.get('/2026/groups/:id', authorized((request, reply, viewer) => {
       const rows = audience.roster(year, viewer, request.params.id)
       if (!rows.length) return reply.code(404).send()
-      return rows.map(({ id, name, blurb }) => ({
-        name, blurb,
-        favourites: favourites.all(year, id).map(({ title, kind }) => [title, kind]),
-        photos: photos.all(year, id).map(({ id }) => '/api/photos/' + id),
-      }))
+      return rows.map(({ id, name, blurb }) => {
+        const images = photos.all(year, id)
+        return {
+          name, blurb,
+          favourites: favourites.all(year, id).map(({ title, kind }) => [title, kind]),
+          photos: images.map(({ id }) => '/api/photos/' + id),
+          photoDetails: images.map(({ id, variants }, position) => {
+            const files = variants && JSON.parse(variants)
+            const url = '/api/photos/' + id
+            const original = files?.original
+            return {
+              id, position, role: position === 0 ? 'profile' : 'gallery',
+              width: original?.width ?? null, height: original?.height ?? null,
+              hasHiRes: Boolean(files && hasHiRes(files)),
+              small: url + '/small', medium: url + '/medium',
+              original: url + '/original', download: url + '/download',
+            }
+          }),
+        }
+      })
     }))
-    api.get('/photos/:id', authorized((request, reply, viewer) => {
+    const servePhoto = authorized((request, reply, viewer) => {
+      const size = request.params.size ?? 'medium'
+      if (!['small', 'medium', 'original', 'download'].includes(size)) return reply.code(404).send()
       const image = audience.photo(year, viewer, request.params.id)
-      if (!image) return reply.code(404).send()
-      return reply.type(image.mime).send(Buffer.from(image.bytes))
-    }))
+      if (!image || (production && !image.variants)) return reply.code(404).send()
+      const info = image.variants && resolvedVariant(JSON.parse(image.variants), size)
+      const mime = info ? photoFormats[info.format][0] : image.mime
+      if (size === 'download') {
+        const extension = Object.values(photoFormats).find(([type]) => type === mime)[1]
+        reply.header('Content-Disposition', 'attachment; filename="photo-' + image.id + '.' + extension + '"')
+      }
+      if (!info) return reply.type(mime).send(Buffer.from(image.bytes))
+      const directory = revisionPath(dataDir, year, image.id, image.revision)
+      return reply.type(mime).header('Content-Length', info.bytes).send(createReadStream(join(directory, info.file)))
+    })
+    api.get('/photos/:id', servePhoto)
+    api.get('/photos/:id/:size', servePhoto)
   }, { prefix: '/api' })
 }

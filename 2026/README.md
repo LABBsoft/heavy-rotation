@@ -72,7 +72,66 @@ Run `node import.js <manifest.json>` with a local manifest in the format shown i
 - Set `year` and `published` for the edition. Use `published: false` while preparing a private edition.
 - Give each person and group a stable lowercase ID. Use those IDs for group members, submission authors and grant endpoints. A person can be a viewer without contributing.
 - List submissions, favourites and photos in the intended display order. Each submission needs at least one PNG, JPEG or WebP image. Use paths relative to the manifest directory. Photos are copied into SQLite.
-- Reimport the full manifest to change the edition. Replacement issues new photo URLs and keeps invitations and sessions for retained viewer IDs. Removing a viewer deletes their invitation and sessions, even if a later import reuses their ID.
+- Before the first incremental photo job, reimport the full manifest to replace the edition. Replacement issues new photo URLs and keeps invitations and sessions for retained viewer IDs. Removing a viewer deletes their invitation and sessions, even if a later import reuses their ID. After an incremental job, the importer rejects full replacement.
+
+## Prepare and publish photos
+
+Use Node.js 24 and run `npm ci` from `2026/` to install Sharp and the other tooling. Put the source images, curator manifest and stages in a private directory outside the source tree. Set `DATA_DIR` to the existing target directory. For local development, use a separate directory with synthetic data.
+
+The photo manifest has `year: 2026` and a `contributors` array. This example gives an existing viewer access to a new submission. The viewer must already exist or be included as a new contributor in the same job.
+
+```json
+{
+  "year": 2026,
+  "contributors": [
+    {
+      "person": "taylor",
+      "submission": {
+        "name": "Taylor",
+        "blurb": "My year in music.",
+        "favourites": [{ "title": "A favourite album", "type": "Album" }]
+      },
+      "grantTo": ["dad"],
+      "photos": [
+        { "key": "portrait", "source": "taylor/portrait.jpg" },
+        { "key": "concert", "source": "taylor/concert.png" }
+      ]
+    }
+  ]
+}
+```
+
+- For a blank target, use an existing empty data directory. The first job creates an unpublished edition. To seed groups, memberships and viewer-only people for initial publication, start with an unpublished edition import, take a backup and migrate its photos before release.
+- Use permanent curator keys for each contributor's photos. Keep a key when replacing its source. The first photo is the profile, and the rest form the gallery. New photos append. To reorder, add an `order` array with every resulting key in display order. Add a `remove` array to delete specific keys. Leaving photos or contributors out of a manifest keeps their existing records.
+- To migrate embedded photos and retain their URLs, get the existing photo IDs from the authorized roster's `photoDetails` on a private local instance with a copy of the edition. Set `legacyId` on each corresponding entry alongside the desired curator `key` and source. Embedded photos use their ID as their key until migrated. Production serves prepared copies only. Local imports still serve a single embedded file at all sizes.
+- `submission` and `grantTo` apply when adding a submission. The job keeps existing people, group memberships, grants and invitations. Reusing a contributor manifest after a grant is revoked leaves the revocation in effect.
+- Preparation accepts still JPEG, PNG and WebP. It applies the source orientation, strips metadata and preserves full pixel dimensions. It adds a 480 px WebP when the longest edge exceeds 480 px, and a 1600 px WebP when the edge exceeds 1600 px. Use `--single-file` to prepare sanitized full copies with no derivatives for local development.
+
+| Operation | Command |
+| --- | --- |
+| Review the inventory | `node prepare-photos.js --manifest "$manifest" --dry-run` |
+| Prepare an edition | `node prepare-photos.js --manifest "$manifest" --stage "$stage"` |
+| Prepare a late submission | `node prepare-photos.js --manifest "$manifest" --person taylor --stage "$stage"` |
+| Add photos to an existing submission | `node prepare-photos.js --manifest "$manifest" --person taylor --photos-only --stage "$stage"` |
+| Transfer to the local target and commit | `node publish-photos.js apply --stage "$stage"` |
+| Retry after interruption | Repeat `node publish-photos.js apply --stage "$stage"` |
+| Restore the previous photo references | `node publish-photos.js rollback --job "$job"` |
+
+Each preparation uses a fresh stage directory. Preparation reports new, changed, unchanged, explicitly removed and missing sources. A missing source prevents the job receipt from being written. Correct the manifest or source and prepare at a fresh stage path. Review the report before applying the job. If the target submissions changed since preparation, prepare a fresh job against the current inventory.
+
+Apply verifies files and installs revisions under `$DATA_DIR/photos/<year>/<id>/<revision>/` before committing the photo references. Repeating an interrupted apply reuses verified files, and repeating a committed job transfers zero files. Verify the existing URLs, new variants and full downloads with an allowed viewer and check direct denials with another viewer. Rollback preserves existing grants and publication state, and refuses to overwrite later changes to affected submissions. If the job created a submission, rollback removes it and retains any new person who has since gained credentials or audience records.
+
+The roster retains its ordered `photos` URL array. Its matching `photoDetails` entries include the ID, role, order, full dimensions, `hasHiRes`, and the variant URLs. The bare URL is a medium alias. `/small`, `/medium`, `/original` and `/download` resolve the best available file on each authorized request. Download attaches the full copy. Preview and backup files stay private.
+
+### Future Fly transport
+
+Once this server and publisher are deployed, prepare against a recent trusted private database snapshot of the target. On the Machine that owns the volume, create a private landing directory such as `/data/photo-inbox/<job-id>`. Use authenticated `fly ssh console --app "$app"` for remote commands and `fly ssh sftp shell --app "$app"` for file transfer. The SFTP shell supports `put LOCAL REMOTE` for individual files. [Fly SSH console](https://docs.fly.io/flyctl/cmd/fly_ssh_console) · [Fly SFTP example](https://community.fly.io/t/tutorial-on-ssh/10365/2)
+
+1. Create the landing directory with mode 700. Upload the stage's `job.json` to it.
+2. On the Machine run `DATA_DIR=/data node /app/2026/publish-photos.js needed --stage "$landing"`. Create the parent directories of the listed files with mode 700 and upload those files, preserving their paths relative to the local stage. Repeat `needed` after an interruption to list only missing or invalid landing files.
+3. On the Machine run `DATA_DIR=/data node /app/2026/publish-photos.js apply --stage "$landing"`. Retry with the same landing directory. Check the receipt and complete the allowed and denied viewer checks. Roll back on the Machine with `DATA_DIR=/data node /app/2026/publish-photos.js rollback --job "$job"`.
+
+The transport above still needs a Fly rehearsal. Keep the reviewed stage and the previous revisions through verification. Measure prepared photos, SQLite, the inbox, staging directories and retained revisions before choosing a volume size. Unreferenced revisions and abandoned stage directories require separate cleanup.
 
 ## Personal invitations
 
@@ -92,7 +151,7 @@ Each viewer ID has one active invitation. Tell recipients that anyone they forwa
 Run the curator commands from `2026/`. Set `DATA_DIR` to the intended edition database directory. Use the same setting for imports, invitations and the server. Add `--fixtures` immediately after `curator.js` when reviewing or changing the bundled fixture edition.
 
 1. Import with `published: false`. Review every viewer with `node curator.js preview`, or pass a viewer ID to review one person. The JSON includes the edition's publication state and each viewer's constellations and ordered rosters, including Other Stars and empty audiences. Keep this output private. Preview works while the edition is unpublished and leaves its state unchanged.
-2. Run `node curator.js backup <new-backup-dir>`. This takes a consistent SQLite snapshot while the service can be running. It includes photos, publication state, invitations and sessions. Keep a private copy outside the live volume, with access limited to the curator. Take a fresh backup after changes to the edition or invitations.
+2. Run `node curator.js backup <new-backup-dir>`. This takes a consistent SQLite snapshot while the service can be running. It includes publication state, invitations, sessions, embedded photos, live external revisions and prior revisions needed for rollback. The command verifies external checksums before exposing the database snapshot. Keep a private copy outside the live volume, with access limited to the curator. Take a fresh backup after changes to the edition or invitations.
 3. Run `node curator.js restore <backup-dir> <new-data-dir>`. Both commands require a new destination directory with an existing parent and verify SQLite integrity and foreign keys. Wait for success before using a destination. Point a separate loopback server at the restored directory. Check the audience preview and verify that a test invitation, authorized photos and direct denials work there. For recovery, reconcile changes and revocations since the snapshot before serving the restored directory. Restoring a snapshot can bring back links, sessions and access that were valid when it was taken.
 4. Before release, inspect the public build and container inputs for submissions, private photos, databases and fixture data. Walk through invitation sign-in and sign-out on phone and desktop. Check empty audiences, keyboard navigation, photo cycling, and that the tour stays in the selected roster. Rehearse on synthetic data.
 5. For release, verify the target database and the final audience report. Run `node curator.js publish` against the intended database and check the published service with a curator-controlled invitation before sharing links. Run `node curator.js unpublish` to close access immediately. Republishing re-enables existing invitations and unexpired sessions unless they have been revoked. A subsequent import applies the manifest's `published` flag.

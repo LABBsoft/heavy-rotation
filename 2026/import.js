@@ -76,6 +76,9 @@ export async function importEdition(file, dataDir, { fixture = false } = {}) {
     if (existing && existing.fixture !== Number(fixture)) {
       throw new Error('Cannot replace an edition of a different import mode')
     }
+    if (db.prepare('SELECT 1 FROM photo_jobs WHERE year = ? LIMIT 1').get(year)) {
+      throw new Error('This edition uses incremental photo publication')
+    }
     db.prepare(`
       INSERT INTO editions VALUES (?, ?, ?)
       ON CONFLICT (year) DO UPDATE SET published = excluded.published

@@ -112,8 +112,9 @@ test('personal invitations, browser sessions, and edition replacement over HTTP'
   const roster = await (await request('/api/2026/groups/other-stars', { cookie: second })).json()
   assert.deepEqual(roster.map(person => person.name), ['Alex Vale', 'Sam Brook'])
   const photo = roster[0].photos[0]
-  assert.deepEqual(Buffer.from(await (await request(photo, { cookie: second })).arrayBuffer()),
-    await readFile(join(source, 'alex.png')))
+  for (const suffix of ['', '/small', '/medium', '/original', '/download']) {
+    await request(photo + suffix, { cookie: second, status: 404 })
+  }
   await request('/api/2026/groups/radio', { cookie: second, status: 404 })
   await request(photo, { cookie: una, status: 404 })
 

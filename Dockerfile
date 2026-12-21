@@ -13,6 +13,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 DATA_DIR=/data
 COPY --from=build /app/2026/package.json ./
 COPY --from=build /app/2026/node_modules ./node_modules
 COPY --from=build /app/2026/dist ./dist
-COPY 2026/server.js 2026/database.js 2026/yearbook-api.js 2026/auth.js ./
+COPY 2026/server.js 2026/database.js 2026/yearbook-api.js 2026/auth.js 2026/photo-storage.js ./
+COPY 2026/publish-photos.js 2026/curator.js ./
 EXPOSE 8080
 CMD ["node", "server.js"]

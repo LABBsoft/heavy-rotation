@@ -65,7 +65,7 @@ export async function createServer({ dataDir = process.env.DATA_DIR, logger = fa
       }
       return reply.code(503).send({ status: 'unavailable' })
     })
-    registerYearbook(app, db, { testViewers, production })
+    registerYearbook(app, db, { testViewers, production, dataDir })
     await app.ready()
     return app
   } catch (error) {

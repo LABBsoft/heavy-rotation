@@ -1,10 +1,11 @@
-import { mkdir, rename, rm, rmdir } from 'node:fs/promises'
+import { mkdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { year } from './auth.js'
 import { databaseFilename, defaultDataDir, fixtureDataDir } from './database.js'
 import { prepareAudience } from './yearbook-api.js'
+import { revisionPath, variantEntries, verifiedFile } from './photo-storage.js'
 
 function openExisting(dataDir, readOnly = true) {
   const filename = pathToFileURL(resolve(dataDir, databaseFilename))
@@ -56,17 +57,43 @@ async function copySnapshot(sourceDir, destinationDir) {
             snapshot.prepare('PRAGMA foreign_key_check').get()) {
           throw new Error('Snapshot failed SQLite integrity checks')
         }
+        await copyPhotoRevisions(snapshot, sourceDir, destination)
       } finally {
         snapshot.close()
       }
       await rename(partial, join(destination, databaseFilename))
     } catch (error) {
+      await rm(join(destination, 'photos'), { recursive: true, force: true })
       await rm(partial, { force: true })
       await rmdir(destination)
       throw error
     }
   } finally {
     source.close()
+  }
+}
+
+async function copyPhotoRevisions(snapshot, source, destination) {
+  if (!snapshot.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'photo_files' AND type = 'table'").get()) return
+  const live = snapshot.prepare('SELECT year, id, revision, variants FROM photos JOIN photo_files USING (id)').all()
+    .map(photo => ({ ...photo, variants: JSON.parse(photo.variants) }))
+  const revisions = new Map()
+  const remember = photo => revisions.set([photo.year, photo.id, photo.revision].join('/'), photo)
+  for (const photo of live) remember(photo)
+  for (const job of snapshot.prepare('SELECT year, prior FROM photo_jobs WHERE rolled_back = 0').iterate()) {
+    for (const { photos } of JSON.parse(job.prior)) {
+      for (const photo of photos) {
+        if (photo.revision) remember({ ...photo, year: job.year })
+      }
+    }
+  }
+  for (const { year, id, revision, variants } of revisions.values()) {
+    const from = revisionPath(source, year, id, revision)
+    const to = revisionPath(destination, year, id, revision)
+    await mkdir(to, { recursive: true, mode: 0o700 })
+    for (const info of variantEntries(variants)) {
+      await writeFile(join(to, info.file), await verifiedFile(from, info), { flag: 'wx', mode: 0o600 })
+    }
   }
 }
 

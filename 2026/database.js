@@ -54,6 +54,26 @@ export function openDatabase(dataDir) {
         UNIQUE (year, person_id, position),
         FOREIGN KEY (year, person_id) REFERENCES submissions ON DELETE CASCADE
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS photo_files (
+        id TEXT PRIMARY KEY REFERENCES photos ON DELETE CASCADE,
+        curator_key TEXT NOT NULL,
+        revision TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        variants TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS photo_jobs (
+        id TEXT PRIMARY KEY,
+        year INTEGER NOT NULL,
+        digest TEXT NOT NULL,
+        prior TEXT NOT NULL,
+        applied TEXT NOT NULL,
+        rolled_back INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS photo_target_versions (
+        year INTEGER, person_id TEXT, version TEXT NOT NULL,
+        PRIMARY KEY (year, person_id),
+        FOREIGN KEY (year) REFERENCES editions ON DELETE CASCADE
+      ) STRICT, WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS invitations (
         year INTEGER, viewer_id TEXT, digest TEXT NOT NULL UNIQUE,
         PRIMARY KEY (year, viewer_id),
