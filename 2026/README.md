@@ -49,12 +49,29 @@ The sky layers a Three.js particle field over a cropped, color-graded photograph
 
 - [Orion Nebula](https://science.nasa.gov/missions/roman-space-telescope/nasas-roman-image-of-orion-nebula-showcases-widespread-star-birth/) by NASA, STScI, and Caltech/IPAC. Processing by Joseph DePasquale, Robert Hurt, Alyssa Pagan, Dario Fadda, and Maxime Rizzo.
 
-## Constellation demo
+## Local constellation viewer
 
-Enter `orbit` for all groups, `duo` for Soccer and Toronto, or `soccer`, `toronto`, or `volleyball` for one group. These codes only filter the interface. The sample data and photos are public to anyone with the build. Use server-side authorization for both before adding private submissions.
+From `2026/`, build the site, import the bundled fictional yearbook, and start the loopback-only fixture server.
 
-Edit `people` in `sample.js` to change membership. Append a friend to keep existing stars in place. The group seed determines the shape. Empty groups are hidden. The names and photos draw on the 2025 edition. The blurbs, rankings and group assignments are fictional.
+```sh
+npm run build
+node import.js --fixtures
+node server.js --local-fixtures
+```
+
+Open [127.0.0.1:8080/2026/](http://127.0.0.1:8080/2026/) and choose a test viewer. Dad sees Alex and Sam in Other Stars. Alex sees Trail Club and Sam sees both clubs. Una has an empty sky. All text and album art in the fixture are synthetic.
+
+The fixture commands default to `.heavy-rotation-data/fixtures/`. Point both commands at the same directory with `DATA_DIR` if you override it. The fixture viewer requires the loopback address and an explicitly imported fixture edition. The regular service has no viewer entry point until invitations are implemented.
 
 Select a portrait to open the full-screen list at that friend. Scroll freely or use the left and right arrows. Play tour advances every 12 seconds until you navigate manually. Back or Escape returns to the constellation. The sky renders on demand and rests once the camera settles.
+
+## Import an edition
+
+Run `node import.js <manifest.json>` with a local manifest in the format shown in [the synthetic example](fixtures/edition.json). Keep manifests and their images in a private directory outside the source tree. `DATA_DIR` selects the database directory. The import replaces one edition in a single SQLite transaction.
+
+- Set `year` and `published` for the edition. Use `published: false` while preparing a private edition.
+- Give each person and group a stable lowercase ID. Use those IDs for group members, submission authors and grant endpoints. A person can be a viewer without contributing.
+- List submissions, favourites and photos in the intended display order. Each submission needs at least one PNG, JPEG or WebP image. Use paths relative to the manifest directory. Photos are copied into SQLite.
+- Reimport the full manifest to change the edition. Replacement issues new photo URLs.
 
 GitHub Pages is disabled. The deployment workflow is manual only.

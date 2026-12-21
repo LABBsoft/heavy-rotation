@@ -1,22 +1,25 @@
 import { access, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import fastifyStatic from '@fastify/static'
 import Fastify from 'fastify'
+import { defaultDataDir, fixtureDataDir, openDatabase } from './database.js'
+import { registerYearbook } from './yearbook-api.js'
 
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
-const defaultDataDir = fileURLToPath(new URL('../.heavy-rotation-data/', import.meta.url))
 
-export async function createServer({ dataDir = process.env.DATA_DIR, logger = false } = {}) {
+export async function createServer({ dataDir = process.env.DATA_DIR, logger = false, testViewers = false } = {}) {
+  if (testViewers && process.env.NODE_ENV === 'production') {
+    throw new Error('Local test viewers are disabled in production')
+  }
   await access(join(dist, 'index.html'))
   if (dataDir === undefined) {
-    dataDir = defaultDataDir
+    dataDir = testViewers ? fixtureDataDir : defaultDataDir
     await mkdir(dataDir, { recursive: true })
   }
 
   // An explicit data directory must already exist. Fly supplies it via the mount.
-  const db = new DatabaseSync(join(dataDir, 'heavy-rotation.sqlite'))
+  const db = openDatabase(dataDir)
   const app = Fastify({ logger })
 
   app.addHook('onClose', () => db.close())
@@ -60,6 +63,7 @@ export async function createServer({ dataDir = process.env.DATA_DIR, logger = fa
       }
       return reply.code(503).send({ status: 'unavailable' })
     })
+    registerYearbook(app, db, { testViewers })
     await app.ready()
     return app
   } catch (error) {
@@ -69,10 +73,11 @@ export async function createServer({ dataDir = process.env.DATA_DIR, logger = fa
 }
 
 if (import.meta.main) {
-  const app = await createServer({ logger: true })
+  const testViewers = process.argv.includes('--local-fixtures')
+  const app = await createServer({ logger: true, testViewers })
   try {
     await app.listen({
-      host: process.env.HOST ?? '127.0.0.1',
+      host: testViewers ? '127.0.0.1' : process.env.HOST ?? '127.0.0.1',
       port: Number(process.env.PORT ?? 8080),
     })
   } catch (error) {

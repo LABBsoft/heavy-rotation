@@ -22,7 +22,7 @@
         </svg>
         HR <i>/</i> 2026
       </div>
-      <nav><button id="logout" hidden>Sign out</button>
+      <nav><button id="logout" hidden>Exit preview</button>
         <button id="sound" aria-pressed="false"><span class="wave"><b></b><b></b><b></b><b></b><b></b></span><span>Sound off</span></button>
         <span class="divider"></span>
         <button id="expand" aria-label="Enter fullscreen">
@@ -33,15 +33,16 @@
     <section id="cover">
       <div class="label">The Collective Yearbook</div>
       <h1>HEAVY<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="M0-50V50M-50 0H50M-35-35L35 35M35-35L-35 35" stroke="currentColor" stroke-width="14"/></svg><br>ROTATION</h1>
-      <form id="login">
-        <input required id="code" aria-label="Invitation code" placeholder="Invitation code" autocomplete="off" autocapitalize="none">
+      <form id="login" hidden>
+        <select required id="viewer" aria-label="Local test viewer"></select>
         <button aria-label="Enter your sky">Enter <span>→</span></button>
-        <output role="status"></output>
       </form>
+      <p id="entry-status" role="status"></p>
     </section>
     <div id="atlas" hidden>
       <div class="label">Your constellations</div>
       <div id="groups"></div>
+      <p id="atlas-status" role="status"></p>
     </div>
     <div id="constellation" hidden>
       <div class="group-title">

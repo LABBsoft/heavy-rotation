@@ -6,9 +6,13 @@
 !2026/package-lock.json
 !2026/index.html
 !2026/main.js
+!2026/yearbook.js
+!2026/constellation.js
 !2026/style.css
 !2026/vite.config.js
 !2026/server.js
+!2026/database.js
+!2026/yearbook-api.js
 !2026/public/
 2026/public/**
 !2026/public/icon.svg

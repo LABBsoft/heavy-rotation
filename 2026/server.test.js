@@ -29,6 +29,7 @@ test('production HTTP routes and SQLite persistence', async () => {
     assert.match(page.headers.get('content-type'), /^text\/html/)
     const html = await page.text()
     assert.match(html, /<title>Heavy Rotation/)
+    assert.match(html, /<form id="login" hidden>/)
     assert.doesNotMatch(html, /Fictional Orion Yearbook/)
 
     const dist = new URL('./dist/', import.meta.url)
@@ -44,11 +45,14 @@ test('production HTTP routes and SQLite persistence', async () => {
       assert.match(asset.headers.get('cache-control'), /immutable/)
       const bytes = Buffer.from(await asset.arrayBuffer())
       assert.ok(bytes.length > 0)
-      assert.equal(bytes.includes('Fictional Orion Yearbook'), false, name)
+      for (const fixtureText of ['Fictional Orion Yearbook', 'Alex Vale', 'The Tenth Track', 'alex-night.png']) {
+        assert.equal(bytes.includes(fixtureText), false, name)
+      }
     }
     for (const path of [
       '/2025/', '/photos/', '/2026/photos/example.jpg', '/2026/.env',
       '/2026/heavy-rotation.sqlite', '/2026/assets/heavy-rotation.sqlite', '/2026/assets/missing.js',
+      '/2026/fixtures/edition.json', '/2026/fixtures/alex.png',
     ]) {
       const response = await fetch(origin + path)
       assert.equal(response.status, 404, path)

@@ -7,7 +7,9 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pad = n => String(n).padStart(2, '0')
 const locator = $('#locator .pattern'), cards = $('#cards')
 const skyMap = $('#constellation'), field = $('#field')
-let stars = [], members = [], active = 0, timer, groupButton
+let stars = [], members = [], active = 0, timer, groupButton, pendingGroup
+const login = $('#login'), viewer = $('#viewer'), list = $('#groups')
+const entryStatus = $('#entry-status'), atlasStatus = $('#atlas-status')
 
 function show(view) {
   stop()
@@ -42,7 +44,7 @@ function plot(container, stars, roster) {
       const person = roster[i]
       star.title = person.name
       star.setAttribute('aria-label', person.name)
-      star.innerHTML = `<img src="${person.photos[0]}" alt="">`
+      star.append(portrait(person.photos[0]))
       star.onclick = () => jump(i)
     } else {
       star.className = 'star'
@@ -68,57 +70,138 @@ function layoutMap() {
 }
 new ResizeObserver(layoutMap).observe(field)
 
-$('#login').onsubmit = async event => {
-  event.preventDefault()
-  const code = $('#code').value.trim().toLowerCase()
-  const {groups, invites, people} = await import('./sample.js')
-  if (!Object.hasOwn(invites, code)) {
-    $('output').textContent = 'Unknown invitation code. Try again.'
-    return
+function portrait(src, alt = '') {
+  const img = document.createElement('img')
+  img.src = src
+  img.alt = alt
+  return img
+}
+
+async function loadViewers() {
+  try {
+    const response = await fetch('/api/local/viewers')
+    if (response.status === 404) return
+    if (!response.ok) throw new Error()
+    if (!response.headers.get('content-type')?.startsWith('application/json')) return
+    const viewers = await response.json()
+    if (!viewers.length) {
+      entryStatus.textContent = 'No local test viewers have been imported.'
+      return
+    }
+    for (const person of viewers) viewer.add(new Option(person.name, person.id))
+    login.hidden = false
+  } catch {
+    entryStatus.textContent = 'Could not load local test viewers.'
   }
-  event.target.reset()
-  $('output').textContent = ''
-  const list = $('#groups')
+}
+loadViewers()
+
+function chooseViewer(id) {
+  return fetch('/api/local/viewer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ viewer: id })
+  })
+}
+
+login.onsubmit = async event => {
+  event.preventDefault()
+  const submit = login.querySelector('button')
+  submit.disabled = true
+  entryStatus.textContent = ''
+  try {
+    if (!(await chooseViewer(viewer.value)).ok) throw new Error()
+    await showAtlas()
+  } catch {
+    entryStatus.textContent = 'Could not open this preview. Try again.'
+  } finally {
+    submit.disabled = false
+  }
+}
+
+function friendCount(count) {
+  return pad(count) + ' friend' + (count === 1 ? '' : 's')
+}
+
+async function showAtlas() {
+  const response = await fetch('/api/2026/groups')
+  if (!response.ok) throw new Error()
+  const groups = await response.json()
+  atlasStatus.textContent = groups.length ? '' : 'There are no submissions shared with you yet.'
   list.replaceChildren()
   for (const group of groups) {
-    if (!invites[code].includes(group.name)) continue
-    const roster = people.filter(p => p.groups.includes(group.name))
-    if (!roster.length) continue
-    const stars = constellation(roster.length, group.seed)
     const button = document.createElement('button')
     button.style.setProperty('--tint', group.tint)
-    button.innerHTML = `<span class="pattern"></span><strong>${group.name}</strong>
-      ${pad(roster.length)} friend${roster.length === 1 ? '' : 's'} ↗`
-    plot(button.firstChild, stars)
-    button.onclick = () => openGroup(group, roster, stars, button)
+    const pattern = document.createElement('span')
+    pattern.className = 'pattern'
+    const name = document.createElement('strong')
+    name.textContent = group.name
+    button.append(pattern, name, friendCount(group.count) + ' ↗')
+    plot(pattern, constellation(group.count, group.seed))
+    button.onclick = () => loadGroup(group, button)
     list.append(button)
   }
-  if (!list.children.length) list.textContent = 'No submissions yet'
   show(atlas)
   list.querySelector('button')?.focus({preventScroll:true})
 }
 
+async function loadGroup(group, button) {
+  pendingGroup?.abort()
+  const request = new AbortController()
+  pendingGroup = request
+  atlasStatus.textContent = ''
+  try {
+    const response = await fetch('/api/2026/groups/' + encodeURIComponent(group.id), { signal: request.signal })
+    if (response.status === 404) {
+      atlasStatus.textContent = 'This constellation is no longer available. Reopen the preview to refresh your sky.'
+      return
+    }
+    if (!response.ok) throw new Error()
+    const roster = await response.json()
+    if (!request.signal.aborted) openGroup(group, roster, constellation(roster.length, group.seed), button)
+  } catch {
+    if (!request.signal.aborted) atlasStatus.textContent = 'Could not open this constellation. Try again.'
+  } finally {
+    if (pendingGroup === request) pendingGroup = null
+  }
+}
+
 function card(person) {
   const article = document.createElement('article')
-  const ranks = person.favourites.slice(0,5).map(([title,type]) =>
-    `<li>${title}<span>${type}</span></li>`)
   article.innerHTML = `<div class="profile">
-    <div class="portrait">
-      <img loading="lazy" src="${person.photos[0]}" alt="${person.name}">
-      <button aria-label="Next photo of ${person.name}" ${person.photos.length < 2 ? 'hidden' : ''}>01 / ${pad(person.photos.length)} →</button>
-    </div>
-    <h3>${person.name}</h3>
-    <p>${person.blurb}</p>
-    <div class="label">Top five</div>
-    <ol>${ranks.join('')}</ol>
+    <div class="portrait"><button></button></div>
+    <h3></h3>
+    <p></p>
+    <div class="label">Favourites</div>
+    <ol></ol>
   </div>`
+  const photoElement = portrait(person.photos[0], person.name)
+  photoElement.loading = 'lazy'
+  article.querySelector('.portrait').prepend(photoElement)
+  article.querySelector('h3').textContent = person.name
+  article.querySelector('p').textContent = person.blurb
+  const ranking = article.querySelector('ol')
+  for (const [title, type] of person.favourites) {
+    const item = document.createElement('li')
+    const kind = document.createElement('span')
+    kind.textContent = type
+    item.append(title, kind)
+    ranking.append(item)
+  }
+  article.querySelector('.label').hidden = ranking.hidden = !person.favourites.length
   let photo = 0
   const button = article.querySelector('button')
+  button.hidden = person.photos.length < 2
+  button.setAttribute('aria-label', 'Next photo of ' + person.name)
+  const updateCounter = () => {
+    button.textContent = pad(photo + 1) + ' / ' + pad(person.photos.length) + ' →'
+  }
+  updateCounter()
   button.onclick = () => {
     stop()
-    photo = (photo+1)%person.photos.length
-    article.querySelector('img').src = person.photos[photo]
-    button.textContent = pad(photo+1)+' / '+pad(person.photos.length)+' →'
+    photo = (photo + 1) % person.photos.length
+    photoElement.src = person.photos[photo]
+    updateCounter()
   }
   return article
 }
@@ -131,11 +214,13 @@ function openGroup(group, roster, points, button) {
   show(skyMap)
   for (const view of [skyMap, reader]) view.style.setProperty('--tint', group.tint)
   $('#group').textContent = group.name
-  $('#size').textContent = pad(roster.length)+' friend'+(roster.length === 1 ? '' : 's')
+  $('#size').textContent = friendCount(roster.length)
   map.replaceChildren(...members.map((person, i) => {
     const star = document.createElement('button')
     star.className = 'member'
-    star.innerHTML = `<img src="${person.photos[0]}" alt=""><span>${person.name}</span>`
+    const name = document.createElement('span')
+    name.textContent = person.name
+    star.append(portrait(person.photos[0]), name)
     star.onclick = () => openList(i)
     return star
   }))
@@ -207,13 +292,24 @@ $('#back').onclick = () => {
   show(atlas)
   groupButton.focus()
 }
-$('#logout').onclick = () => {
+$('#logout').onclick = async () => {
+  pendingGroup?.abort()
   show(cover)
+  entryStatus.textContent = ''
+  const submit = login.querySelector('button')
+  submit.disabled = true
   stars = []
   members = []
   groupButton = null
   for (const el of [cards,map,locator,$('#size'),$('#groups'),$('#group'),$('#count')]) el.replaceChildren()
-  $('#code').focus()
+  viewer.focus()
+  try {
+    if (!(await chooseViewer(null)).ok) throw new Error()
+  } catch {
+    entryStatus.textContent = 'Could not clear the local viewer. Close this browser to end the preview.'
+  } finally {
+    submit.disabled = false
+  }
 }
 document.onkeydown = e => {
   if ($('dialog').open) return
