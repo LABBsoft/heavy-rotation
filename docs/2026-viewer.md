@@ -44,6 +44,16 @@ For a published edition, combine the submissions from the viewer's groups with t
 
 Show submissions visible only through individual grants in **Other Stars**. Hide the constellation when empty. If a viewer also sees a contributor through a group, show that contributor in the group and omit them from Other Stars. Keep the contributor's other groups private.
 
+### Approved photo experience · planned
+
+Each submission has a profile portrait for the constellation and Top Ten. For existing imports use the first photo. The remaining photos form a separate, curator-ordered gallery. Hide empty galleries. Load small portraits and lazy gallery thumbnails, then use medium images beside rankings and in the photo viewer.
+
+Opening a gallery photo pauses the tour. Provide position, previous, next, download and close, plus arrow keys, swipe and Escape. Restore the gallery scroll position on close. Layout and styling remain open.
+
+Show the **HI-RES** text button only if the full publication copy has more pixels than the resolved viewer image, including for openable portraits. Fetch that copy on request, retain framing and scale during loading, and show the active state without zooming. Reset on navigation and discard stale responses. **Download** always serves the full sanitized copy, even from a thumbnail. Local development can use a single file for all sizes and hide HI-RES.
+
+Follow the [approved size rules and acceptance checks](2026-photo-handoff.md) and [proposed incremental publishing workflow](2026-photo-publication.md). The current reader and importer predate these requirements.
+
 ### Serving and storage
 
 Run one Node.js service with Fastify on Fly.io. Serve the Vite build and API from the same origin. Keep the public sky, fonts and interface assets in the build. Keep SQLite and private photos on a mounted Fly Volume, with independent backups and a tested restore procedure. Accept downtime during recovery for this small audience.
@@ -74,7 +84,7 @@ Develop and test the remaining phases locally with fictional data and a local SQ
 
 1. **Foundation — complete.** The [public sky](https://heavy-rotation.fly.dev/2026/) runs the phase one build at `d66de5b`. The server was merged into `codex/viewer` at `6e61afb`.
 2. **Yearbook — verified locally at `695baf1`.** SQLite imports store photos alongside submissions. Group access includes a member's own submission. Individual grants appear in Other Stars when no group also grants access. The build and four tests passed, including failed-import rollback and rejection of test viewers in production. Desktop and mobile browser checks used synthetic fixtures.
-3. **Invitations — HTTP verified locally at `af97007`.** Each viewer has one reusable link. The browser removes the URL fragment before sending the token in a POST. Each device gets a 90-day session. Sign-out ends one session and revocation ends all sessions for that link. Reimports preserve retained viewer IDs and invalidate removed viewers permanently. Never reassign an existing ID to another person. The build and five tests passed. Browser sign-in still needs a walkthrough.
+3. **Invitations — verified locally at `af97007`.** Each viewer has one reusable link. The browser removes the URL fragment before sending the token in a POST. Each device gets a 90-day session. Sign-out ends one session and revocation ends all sessions for that link. Reimports preserve retained viewer IDs and invalidate removed viewers permanently. Never reassign an existing ID to another person. The build and five tests passed. Chrome checks at 390 and 1280 pixels verified sign-in, URL cleanup, Other Stars, reload and sign-out. A revoked link was rejected.
 4. **Publication** — Import privately, review each audience, verify backups and publish before distributing links.
 
 ### Phase one deployment
