@@ -1,9 +1,10 @@
-const year = 2026
+import { registerAuth, year } from './auth.js'
+
 const otherStars = { id: 'other-stars', name: 'Other Stars', seed: 173, tint: '#ffcdf0' }
 const cookie = 'hr_test_viewer'
 const loopback = host => host === '127.0.0.1' || host === '::1' || host === '::ffff:127.0.0.1'
 
-export function registerYearbook(app, db, { testViewers }) {
+export function registerYearbook(app, db, { testViewers, production }) {
   const people = db.prepare(`
     SELECT p.id, p.name FROM people p JOIN editions e USING (year)
     WHERE p.year = ? AND e.fixture = 1 ORDER BY p.name, p.id
@@ -59,6 +60,7 @@ export function registerYearbook(app, db, { testViewers }) {
     api.addHook('onRequest', async (request, reply) => {
       reply.header('Cache-Control', 'private, no-store')
       reply.header('X-Content-Type-Options', 'nosniff')
+      reply.header('Referrer-Policy', 'no-referrer')
       if (testViewers && (!loopback(request.raw.socket.remoteAddress) ||
           !/^127\.0\.0\.1(?::\d+)?$/.test(request.headers.host ?? ''))) {
         return reply.code(404).send()
@@ -79,33 +81,37 @@ export function registerYearbook(app, db, { testViewers }) {
       })
     }
 
-    async function authorize(request, reply) {
-      // Phase two has no production identity provider.
-      const match = testViewers && request.headers.cookie?.match(/(?:^|;\s*)hr_test_viewer=([a-z0-9-]+)(?:;|$)/)
-      request.viewer = match && testPerson.get(year, match[1])?.id
-      if (!request.viewer) return reply.code(401).send()
-    }
-    api.decorateRequest('viewer', null)
+    const identity = registerAuth(api, db, {
+      production,
+      testCookie: testViewers && cookie + '=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0',
+      testIdentity(request) {
+        const match = testViewers && request.headers.cookie?.match(/(?:^|;\s*)hr_test_viewer=([a-z0-9-]+)(?:;|$)/)
+        return match && testPerson.get(year, match[1])?.id
+      },
+    })
 
-    function snapshot(read) {
+    // Resolve the session and read its authorized data from the same SQLite snapshot.
+    const authorized = read => (request, reply) => {
       db.exec('BEGIN')
       try {
-        return read()
+        const session = identity(request)
+        if (!session) return reply.code(401).send()
+        return read(request, reply, session.viewer)
       } finally {
         db.exec('ROLLBACK')
       }
     }
 
-    api.get('/2026/groups', { preHandler: authorize }, request => snapshot(() => {
-      const groups = groupList.all(year, request.viewer)
-      const { count } = otherCount.get(year, request.viewer)
+    api.get('/2026/groups', authorized((_request, _reply, viewer) => {
+      const groups = groupList.all(year, viewer)
+      const { count } = otherCount.get(year, viewer)
       if (count) groups.push({ ...otherStars, count })
       return groups
     }))
-    api.get('/2026/groups/:id', { preHandler: authorize }, (request, reply) => snapshot(() => {
+    api.get('/2026/groups/:id', authorized((request, reply, viewer) => {
       const { id } = request.params
-      const rows = id === otherStars.id ? otherRoster.all(year, request.viewer) :
-        groupRoster.all(year, request.viewer, id)
+      const rows = id === otherStars.id ? otherRoster.all(year, viewer) :
+        groupRoster.all(year, viewer, id)
       if (!rows.length) return reply.code(404).send()
       return rows.map(({ id, name, blurb }) => ({
         name, blurb,
@@ -113,10 +119,10 @@ export function registerYearbook(app, db, { testViewers }) {
         photos: photos.all(year, id).map(({ id }) => '/api/photos/' + id),
       }))
     }))
-    api.get('/photos/:id', { preHandler: authorize }, (request, reply) => {
-      const image = photo.get(request.params.id, year, request.viewer)
+    api.get('/photos/:id', authorized((request, reply, viewer) => {
+      const image = photo.get(request.params.id, year, viewer)
       if (!image) return reply.code(404).send()
       return reply.type(image.mime).send(Buffer.from(image.bytes))
-    })
+    }))
   }, { prefix: '/api' })
 }

@@ -43,6 +43,8 @@ export async function importEdition(file, dataDir, { fixture = false } = {}) {
   const people = list(data.people, 'people').map(person => [
     id(person.id, 'person ID'), text(person.name, 'person name'),
   ])
+  const personIds = new Set(people.map(([person]) => person))
+  if (personIds.size !== people.length) throw new Error('Duplicate person ID')
   const groups = list(data.groups, 'groups').map(group => [
     check(id(group.id, 'group ID'), v => v !== 'other-stars', 'reserved group ID'),
     text(group.name, 'group name'),
@@ -74,9 +76,20 @@ export async function importEdition(file, dataDir, { fixture = false } = {}) {
     if (existing && existing.fixture !== Number(fixture)) {
       throw new Error('Cannot replace an edition of a different import mode')
     }
-    db.prepare('DELETE FROM editions WHERE year = ?').run(year)
-    db.prepare('INSERT INTO editions VALUES (?, ?, ?)').run(year, Number(published), Number(fixture))
-    const insertPerson = db.prepare('INSERT INTO people VALUES (?, ?, ?)')
+    db.prepare(`
+      INSERT INTO editions VALUES (?, ?, ?)
+      ON CONFLICT (year) DO UPDATE SET published = excluded.published
+    `).run(year, Number(published), Number(fixture))
+    db.prepare('DELETE FROM groups WHERE year = ?').run(year)
+    db.prepare('DELETE FROM submissions WHERE year = ?').run(year)
+    const deletePerson = db.prepare('DELETE FROM people WHERE year = ? AND id = ?')
+    for (const { id } of db.prepare('SELECT id FROM people WHERE year = ?').all(year)) {
+      if (!personIds.has(id)) deletePerson.run(year, id)
+    }
+    const insertPerson = db.prepare(`
+      INSERT INTO people VALUES (?, ?, ?)
+      ON CONFLICT (year, id) DO UPDATE SET name = excluded.name
+    `)
     const insertGroup = db.prepare('INSERT INTO groups VALUES (?, ?, ?, ?, ?)')
     const insertMember = db.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
     const insertSubmission = db.prepare('INSERT INTO submissions VALUES (?, ?, ?, ?)')

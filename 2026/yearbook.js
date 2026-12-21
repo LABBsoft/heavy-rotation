@@ -10,11 +10,15 @@ const skyMap = $('#constellation'), field = $('#field')
 let stars = [], members = [], active = 0, timer, groupButton, pendingGroup
 const login = $('#login'), viewer = $('#viewer'), list = $('#groups')
 const entryStatus = $('#entry-status'), atlasStatus = $('#atlas-status')
+const logout = $('#logout')
+const invitation = location.hash.startsWith('#invite=') ? location.hash.slice('#invite='.length) : null
+if (invitation !== null) history.replaceState(null, '', '/2026/')
+const linkPrompt = 'Open your personal invitation to enter. Ask the curator if you need a link.'
 
 function show(view) {
   stop()
   for (const el of [cover, atlas, skyMap, reader]) el.hidden = el !== view
-  $('#logout').hidden = view === cover
+  logout.hidden = view === cover
   $('#back').hidden = view !== skyMap
   $('span.hint').hidden = view !== cover
   $('header').hidden = $('footer').hidden = view === reader
@@ -88,13 +92,42 @@ async function loadViewers() {
       entryStatus.textContent = 'No local test viewers have been imported.'
       return
     }
-    for (const person of viewers) viewer.add(new Option(person.name, person.id))
+    viewer.replaceChildren(...viewers.map(person => new Option(person.name, person.id)))
     login.hidden = false
   } catch {
     entryStatus.textContent = 'Could not load local test viewers.'
   }
 }
-loadViewers()
+
+async function restore() {
+  entryStatus.textContent = invitation === null ? 'Checking your session…' : 'Opening your invitation…'
+  try {
+    if (invitation !== null) {
+      const exchanged = await fetch('/api/auth/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: invitation }),
+      })
+      if (exchanged.status === 401) {
+        entryStatus.textContent = 'This invitation is unavailable. Ask the curator for a current link.'
+        return
+      }
+      if (exchanged.status !== 204) throw new Error()
+    }
+    const response = await fetch('/api/me')
+    if (response.status === 401 || response.headers.get('content-type')?.startsWith('text/html')) {
+      entryStatus.textContent = linkPrompt
+      await loadViewers()
+      return
+    }
+    if (!response.ok) throw new Error()
+    const { preview } = await response.json()
+    logout.textContent = preview ? 'Exit preview' : 'Sign out'
+    await showAtlas()
+  } catch {
+    entryStatus.textContent = 'Could not open your yearbook. Reload to try again.'
+  }
+}
 
 function chooseViewer(id) {
   return fetch('/api/local/viewer', {
@@ -111,6 +144,7 @@ login.onsubmit = async event => {
   entryStatus.textContent = ''
   try {
     if (!(await chooseViewer(viewer.value)).ok) throw new Error()
+    logout.textContent = 'Exit preview'
     await showAtlas()
   } catch {
     entryStatus.textContent = 'Could not open this preview. Try again.'
@@ -125,6 +159,7 @@ function friendCount(count) {
 
 async function showAtlas() {
   const response = await fetch('/api/2026/groups')
+  if (response.status === 401) return leaveSky(linkPrompt)
   if (!response.ok) throw new Error()
   const groups = await response.json()
   atlasStatus.textContent = groups.length ? '' : 'There are no submissions shared with you yet.'
@@ -152,8 +187,10 @@ async function loadGroup(group, button) {
   atlasStatus.textContent = ''
   try {
     const response = await fetch('/api/2026/groups/' + encodeURIComponent(group.id), { signal: request.signal })
+    if (request.signal.aborted) return
+    if (response.status === 401) return leaveSky(linkPrompt)
     if (response.status === 404) {
-      atlasStatus.textContent = 'This constellation is no longer available. Reopen the preview to refresh your sky.'
+      await showAtlas()
       return
     }
     if (!response.ok) throw new Error()
@@ -292,25 +329,35 @@ $('#back').onclick = () => {
   show(atlas)
   groupButton.focus()
 }
-$('#logout').onclick = async () => {
+function leaveSky(message) {
   pendingGroup?.abort()
   show(cover)
-  entryStatus.textContent = ''
-  const submit = login.querySelector('button')
-  submit.disabled = true
+  entryStatus.textContent = message
   stars = []
   members = []
   groupButton = null
-  for (const el of [cards,map,locator,$('#size'),$('#groups'),$('#group'),$('#count')]) el.replaceChildren()
-  viewer.focus()
+  for (const el of [cards, map, locator, $('#size'), list, $('#group'), $('#count')]) el.replaceChildren()
+  if (!login.hidden) viewer.focus()
+  else void loadViewers()
+}
+
+logout.onclick = async () => {
+  logout.disabled = true
   try {
-    if (!(await chooseViewer(null)).ok) throw new Error()
+    if ((await fetch('/api/auth/logout', { method: 'POST' })).status !== 204) throw new Error()
+    leaveSky('You signed out. Open your personal invitation to return.')
   } catch {
-    entryStatus.textContent = 'Could not clear the local viewer. Close this browser to end the preview.'
+    pendingGroup?.abort()
+    show(atlas)
+    atlasStatus.textContent = 'Could not sign out. Try again.'
   } finally {
-    submit.disabled = false
+    logout.disabled = false
   }
 }
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload()
+})
+void restore()
 document.onkeydown = e => {
   if ($('dialog').open) return
   if (e.key === 'Escape') {

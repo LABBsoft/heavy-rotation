@@ -13,6 +13,7 @@
 !2026/server.js
 !2026/database.js
 !2026/yearbook-api.js
+!2026/auth.js
 !2026/public/
 2026/public/**
 !2026/public/icon.svg

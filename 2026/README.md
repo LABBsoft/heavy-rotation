@@ -61,7 +61,7 @@ node server.js --local-fixtures
 
 Open [127.0.0.1:8080/2026/](http://127.0.0.1:8080/2026/) and choose a test viewer. Dad sees Alex and Sam in Other Stars. Alex sees Trail Club and Sam sees both clubs. Una has an empty sky. All text and album art in the fixture are synthetic.
 
-The fixture commands default to `.heavy-rotation-data/fixtures/`. Point both commands at the same directory with `DATA_DIR` if you override it. The fixture viewer requires the loopback address and an explicitly imported fixture edition. The regular service has no viewer entry point until invitations are implemented.
+The fixture commands default to `.heavy-rotation-data/fixtures/`. Point them at the same directory with `DATA_DIR` if you override it. The fixture picker requires the loopback address and an explicitly imported fixture edition. The production server rejects fixture mode.
 
 Select a portrait to open the full-screen list at that friend. Scroll freely or use the left and right arrows. Play tour advances every 12 seconds until you navigate manually. Back or Escape returns to the constellation. The sky renders on demand and rests once the camera settles.
 
@@ -72,6 +72,19 @@ Run `node import.js <manifest.json>` with a local manifest in the format shown i
 - Set `year` and `published` for the edition. Use `published: false` while preparing a private edition.
 - Give each person and group a stable lowercase ID. Use those IDs for group members, submission authors and grant endpoints. A person can be a viewer without contributing.
 - List submissions, favourites and photos in the intended display order. Each submission needs at least one PNG, JPEG or WebP image. Use paths relative to the manifest directory. Photos are copied into SQLite.
-- Reimport the full manifest to change the edition. Replacement issues new photo URLs.
+- Reimport the full manifest to change the edition. Replacement issues new photo URLs and keeps invitations and sessions for retained viewer IDs. Removing a viewer deletes their invitation and sessions, even if a later import reuses their ID.
+
+## Personal invitations
+
+From `2026/`, issue a link for a person ID in the imported edition. Use the viewer site's origin and point `DATA_DIR` at the same local database used for the import. For a synthetic fixture walkthrough, start the fixture server as above and run:
+
+```sh
+node invite.js --fixtures issue dad http://127.0.0.1:8080
+node invite.js --fixtures revoke dad
+```
+
+Omit `--fixtures` to manage a regular local edition. The issue command prints the complete link once. Copy it privately. The link's secret stays in the URL fragment until the browser clears it from the address bar and exchanges it in a POST body. The server stores digests of the invitation and session tokens. Production sessions use a Secure, HttpOnly cookie, and the local server supports loopback HTTP.
+
+Each viewer ID has one active invitation. Tell recipients that anyone they forward it to will see the same submissions, including future changes to their access. Viewers can reuse the link on multiple devices. A session lasts up to 90 days on each device, and signing out ends that device's session. A revoked link and every session it created stop working immediately. To replace a link, revoke it and issue a new one. Invitations can be prepared before publication and can be used while the edition is published.
 
 GitHub Pages is disabled. The deployment workflow is manual only.

@@ -9,7 +9,8 @@ import { registerYearbook } from './yearbook-api.js'
 const dist = fileURLToPath(new URL('./dist/', import.meta.url))
 
 export async function createServer({ dataDir = process.env.DATA_DIR, logger = false, testViewers = false } = {}) {
-  if (testViewers && process.env.NODE_ENV === 'production') {
+  const production = process.env.NODE_ENV === 'production'
+  if (testViewers && production) {
     throw new Error('Local test viewers are disabled in production')
   }
   await access(join(dist, 'index.html'))
@@ -20,7 +21,7 @@ export async function createServer({ dataDir = process.env.DATA_DIR, logger = fa
 
   // An explicit data directory must already exist. Fly supplies it via the mount.
   const db = openDatabase(dataDir)
-  const app = Fastify({ logger })
+  const app = Fastify({ logger, logController: new Fastify.LogController({ disableRequestLogging: true }) })
 
   app.addHook('onClose', () => db.close())
   try {
@@ -53,7 +54,8 @@ export async function createServer({ dataDir = process.env.DATA_DIR, logger = fa
     app.get('/', (_request, reply) => reply.redirect('/2026/'))
     app.get('/2026', (_request, reply) => reply.redirect('/2026/'))
     app.get('/2026/', (_request, reply) =>
-      reply.sendFile('index.html', dist, { maxAge: 0, immutable: false }))
+      reply.header('Referrer-Policy', 'no-referrer')
+        .sendFile('index.html', dist, { maxAge: 0, immutable: false }))
     app.get('/healthz', (request, reply) => {
       reply.header('Cache-Control', 'no-store')
       try {
@@ -63,7 +65,7 @@ export async function createServer({ dataDir = process.env.DATA_DIR, logger = fa
       }
       return reply.code(503).send({ status: 'unavailable' })
     })
-    registerYearbook(app, db, { testViewers })
+    registerYearbook(app, db, { testViewers, production })
     await app.ready()
     return app
   } catch (error) {

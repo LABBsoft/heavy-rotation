@@ -53,6 +53,18 @@ export function openDatabase(dataDir) {
         UNIQUE (year, person_id, position),
         FOREIGN KEY (year, person_id) REFERENCES submissions ON DELETE CASCADE
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS invitations (
+        year INTEGER, viewer_id TEXT, digest TEXT NOT NULL UNIQUE,
+        PRIMARY KEY (year, viewer_id),
+        FOREIGN KEY (year, viewer_id) REFERENCES people ON DELETE CASCADE
+      ) STRICT, WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS sessions (
+        digest TEXT PRIMARY KEY, invitation_digest TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        FOREIGN KEY (invitation_digest) REFERENCES invitations (digest) ON DELETE CASCADE
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS sessions_invitation ON sessions (invitation_digest);
+      CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
       CREATE VIEW IF NOT EXISTS access_paths AS
         SELECT s.year, v.person_id AS viewer_id, s.person_id, m.group_id
         FROM submissions s
