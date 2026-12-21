@@ -1,5 +1,7 @@
 # Heavy Rotation 2026
 
+Develop and test locally. Push tested checkpoints to GitHub so you can switch machines. Reserve the next Fly.io deployment for final integration checks before publication.
+
 Use Node.js 22.12+ and run `npm ci`, then `npm run dev`. Run `npm run build` to rebuild dist for static hosting. Serve dist over HTTP, for example with `npm run preview`.
 
 Drag to explore the Orion Nebula. A flick continues briefly after release and the view eases inward at the photo edges. Hold still before releasing to stop momentum. Choose Reset view or press Escape to return to the cover. Reduced motion disables the glide. Sound is synthesized locally and starts muted.
