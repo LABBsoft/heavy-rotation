@@ -6,7 +6,7 @@ Initial design draft · [Glossary](../GLOSSARY.md)
 
 Friends send the curator personal photos, favourites and stories. They know different parts of the audience. Giving Dad access to two mutual friends should never require sharing the whole soccer team's year.
 
-The demo checks invitation codes in the browser. Anyone with the build can retrieve the sample roster and photos. Real submissions need to stay out of that build.
+The original demo checked invitation codes in the browser. Anyone with that build could retrieve the sample roster and photos. Real submissions must stay out of the public build.
 
 ## Solution
 
@@ -85,7 +85,11 @@ Develop and test the remaining phases locally with fictional data and a local SQ
 1. **Foundation — complete.** The [public sky](https://heavy-rotation.fly.dev/2026/) runs the phase one build at `d66de5b`. The server was merged into `codex/viewer` at `6e61afb`.
 2. **Yearbook — verified locally at `695baf1`.** SQLite imports store photos alongside submissions. Group access includes a member's own submission. Individual grants appear in Other Stars when no group also grants access. The build and four tests passed, including failed-import rollback and rejection of test viewers in production. Desktop and mobile browser checks used synthetic fixtures.
 3. **Invitations — verified locally at `af97007`.** Each viewer has one reusable link. The browser removes the URL fragment before sending the token in a POST. Each device gets a 90-day session. Sign-out ends one session and revocation ends all sessions for that link. Reimports preserve retained viewer IDs and invalidate removed viewers permanently. Never reassign an existing ID to another person. The build and five tests passed. Chrome checks at 390 and 1280 pixels verified sign-in, URL cleanup, Other Stars, reload and sign-out. A revoked link was rejected.
-4. **Publication** — Import privately, review each audience, verify backups and publish before distributing links.
+4. **Publication — local rehearsal verified at `db3217d`.** The [curator commands](../2026/README.md) preview unpublished audiences, publish or unpublish the edition and create verified SQLite backups and restores. All six tests passed with synthetic data, including restored photo bytes, invitations, session access, denials and damaged-backup rejection. A separate restore retained Dad's two-person audience and unpublished status. Chrome sign-in and sign-out passed again at phone and desktop widths.
+
+### Before live publication
+
+Complete the [photo work](2026-photo-publication.md) and verify recovery of files together with SQLite. The current rehearsal covers SQLite with embedded photos. Test the final container and Fly integration, import the private edition, review each audience and check the final backup. Only then publish and distribute invitations. The live app remains on phase one.
 
 ### Phase one deployment
 
