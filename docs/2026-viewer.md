@@ -68,9 +68,15 @@ Before launch, inspect the public build for private fixtures and run a browser w
 
 Contributor accounts, uploads, editing, automated email delivery, a multi-curator platform and migration of the 2025 site. The curator can use local import and preview commands.
 
-## Further notes
+## Implementation plan
 
-1. **Foundation** — Deploy the public sky and a health check on Fly.io with persistent storage and fictional data.
-2. **Yearbook** — Import fixtures, implement both access paths and connect the frontend using test viewers.
+1. **Foundation — complete.** The [public sky](https://heavy-rotation.fly.dev/2026/) is live with fictional data. The deployment uses [server commit d66de5b](https://github.com/LABBsoft/heavy-rotation/commit/d66de5b490e793285380ff110dee7e2b56ed2d1e) on `codex/phase-one-server`. The branch remains separate from `main` and `codex/viewer`.
+2. **Yearbook — next.** Import fixtures, implement both access paths and connect the frontend using test viewers.
 3. **Invitations** — Add magic links, session restoration, sign-out and revocation. Keep test identities out of production.
 4. **Publication** — Import privately, review each audience, verify backups and publish before distributing links.
+
+### Phase one deployment
+
+Fastify serves the Vite build on one Fly Machine in Ashburn (`iad`). Fly declined new Toronto volumes during regional consolidation, so the curator approved Ashburn. An encrypted 1 GB volume at `/data` holds SQLite. The root redirects to `/2026/` and [the health check](https://heavy-rotation.fly.dev/healthz) checks SQLite.
+
+Verification covered the local and container builds, live HTTPS routes, immutable caching of the original Orion image at its content-hashed URL, and SQLite persistence across local and Fly Machine restarts. The restart marker was removed. The build and container context exclude the 2025 site, private photos, submissions and local databases. Backup restoration still needs testing before publication.
