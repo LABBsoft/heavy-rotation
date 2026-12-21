@@ -74,7 +74,7 @@ Develop and test the remaining phases locally with fictional data and a local SQ
 
 1. **Foundation — complete.** The [public sky](https://heavy-rotation.fly.dev/2026/) runs the phase one build at `d66de5b`. The server was merged into `codex/viewer` at `6e61afb`.
 2. **Yearbook — verified locally at `695baf1`.** SQLite imports store photos alongside submissions. Group access includes a member's own submission. Individual grants appear in Other Stars when no group also grants access. The build and four tests passed, including failed-import rollback and rejection of test viewers in production. Desktop and mobile browser checks used synthetic fixtures.
-3. **Invitations** — Add magic links, session restoration, sign-out and revocation. Keep test identities out of production.
+3. **Invitations — HTTP verified locally at `af97007`.** Each viewer has one reusable link. The browser removes the URL fragment before sending the token in a POST. Each device gets a 90-day session. Sign-out ends one session and revocation ends all sessions for that link. Reimports preserve retained viewer IDs and invalidate removed viewers permanently. Never reassign an existing ID to another person. The build and five tests passed. Browser sign-in still needs a walkthrough.
 4. **Publication** — Import privately, review each audience, verify backups and publish before distributing links.
 
 ### Phase one deployment
