@@ -52,7 +52,7 @@ Opening a gallery photo pauses the tour. Provide position, previous, next, downl
 
 Show the **HI-RES** text button only if the full publication copy has more pixels than the resolved viewer image, including for openable portraits. Fetch that copy on request, retain framing and scale during loading, and show the active state without zooming. Reset on navigation and discard stale responses. **Download** always serves the full sanitized copy, even from a thumbnail. Local development can use a single file for all sizes and hide HI-RES.
 
-Follow the [approved size rules and acceptance checks](2026-photo-handoff.md) and [proposed incremental publishing workflow](2026-photo-publication.md). The current reader and importer predate these requirements.
+Follow the [approved size rules and acceptance checks](2026-photo-handoff.md) and [incremental publishing workflow](2026-photo-publication.md). The backend provides photo variants and metadata. The reader still uses the existing medium-size alias until phase six.
 
 ### Serving and storage
 
@@ -87,9 +87,13 @@ Develop and test the remaining phases locally with fictional data and a local SQ
 3. **Invitations — verified locally at `af97007`.** Each viewer has one reusable link. The browser removes the URL fragment before sending the token in a POST. Each device gets a 90-day session. Sign-out ends one session and revocation ends all sessions for that link. Reimports preserve retained viewer IDs and invalidate removed viewers permanently. Never reassign an existing ID to another person. The build and five tests passed. Chrome checks at 390 and 1280 pixels verified sign-in, URL cleanup, Other Stars, reload and sign-out. A revoked link was rejected.
 4. **Publication — local rehearsal verified at `db3217d`.** The [curator commands](../2026/README.md) preview unpublished audiences, publish or unpublish the edition and create verified SQLite backups and restores. All six tests passed with synthetic data, including restored photo bytes, invitations, session access, denials and damaged-backup rejection. A separate restore retained Dad's two-person audience and unpublished status. Chrome sign-in and sign-out passed again at phone and desktop widths.
 
+5. **Photo processing — verified locally at `b6ffbdb`.** The [photo commands](../2026/README.md) prepare sanitized, oriented full copies and WebP derivatives, stage changes, preserve URLs and verify files during transfer, rollback and recovery. Production refuses legacy embedded images until migrated. All eight tests passed. Four synthetic JPEGs with GPS data and orientation tags at 480, 481, 1600 and 1601 pixels produced eight correctly sized files without EXIF. A repeat transferred zero files. Restoring SQLite and the private files together reproduced all eight.
+6. **Photo experience — next.** Connect the gallery, profile portrait, HI-RES and download controls to the prepared variants. Test navigation, loading and tour behaviour on desktop and mobile.
+7. **Launch — pending.** Verify the production container, storage sizing, Fly transfer and final audience before distribution.
+
 ### Before live publication
 
-Complete the [photo work](2026-photo-publication.md) and verify recovery of files together with SQLite. The current rehearsal covers SQLite with embedded photos. Test the final container and Fly integration, import the private edition, review each audience and check the final backup. Only then publish and distribute invitations. The live app remains on phase one.
+Complete the photo reader and test the final container and Fly integration. Rehearse the documented SFTP process on synthetic data before transferring private files. Import the private edition, review each audience and check the final backup. Only then publish and distribute invitations. The live app remains on phase one.
 
 ### Phase one deployment
 
