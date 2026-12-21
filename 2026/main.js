@@ -1,6 +1,7 @@
 import '@fontsource/anton/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
+import orion from './public/orion.webp?url'
 import * as THREE from 'three'
 
 const $ = s => document.querySelector(s)
@@ -74,7 +75,7 @@ function renderSky(){
   const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(55,1,.1,12)
   camera.position.z=4
   const loader=new THREE.TextureLoader()
-  const photo=loader.load('./orion.webp', invalidate)
+  const photo=loader.load(orion, invalidate)
   const u={photo:{value:photo},aspect:{value:1},photoUV:{value:new THREE.Matrix3()},explore:{value:0},time:{value:0}}
   const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
     uniforms:u,depthWrite:false,depthTest:false,
@@ -145,7 +146,7 @@ function renderSky(){
 let draw
 try{draw=renderSky()}catch(error){
   console.warn('WebGL unavailable',error)
-  holder.style.backgroundImage='url(./orion.webp)'
+  holder.style.backgroundImage=`url(${orion})`
   draw=(_,dt,exploring)=>{
     holder.style.backgroundSize=100/span.x+'% '+100/span.y+'%'
     holder.style.backgroundPosition=(.5-pan.x/span.x)*innerWidth+'px '+(.5-pan.y/span.y)*innerHeight+'px'
