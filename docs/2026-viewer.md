@@ -72,8 +72,8 @@ Contributor accounts, uploads, editing, automated email delivery, a multi-curato
 
 Develop and test the remaining phases locally with fictional data and a local SQLite database. Push tested checkpoints to GitHub for cross-machine work. Keep Fly.io deployments manual and defer the next one until the viewer is ready for final integration checks. Verify permissions, photo access, persistence and backup restoration before distributing invitations.
 
-1. **Foundation — complete.** The [public sky](https://heavy-rotation.fly.dev/2026/) is live with fictional data. The deployment uses [server commit d66de5b](https://github.com/LABBsoft/heavy-rotation/commit/d66de5b490e793285380ff110dee7e2b56ed2d1e) on `codex/phase-one-server`. The branch remains separate from `main` and `codex/viewer`.
-2. **Yearbook — next.** Import fixtures, implement both access paths and connect the frontend using test viewers.
+1. **Foundation — complete.** The [public sky](https://heavy-rotation.fly.dev/2026/) runs the phase one build at `d66de5b`. The server was merged into `codex/viewer` at `6e61afb`.
+2. **Yearbook — verified locally at `695baf1`.** SQLite imports store photos alongside submissions. Group access includes a member's own submission. Individual grants appear in Other Stars when no group also grants access. The build and four tests passed, including failed-import rollback and rejection of test viewers in production. Desktop and mobile browser checks used synthetic fixtures.
 3. **Invitations** — Add magic links, session restoration, sign-out and revocation. Keep test identities out of production.
 4. **Publication** — Import privately, review each audience, verify backups and publish before distributing links.
 
