@@ -35,6 +35,7 @@ function resetView(){
   main.classList.remove('exploring')
   $('#reset').hidden=true
   target.copy(base)
+  invalidate()
 }
 $('#reset').onclick=resetView
 
@@ -43,8 +44,8 @@ function advance(now,dt){
   if(!exploring){
     target.copy(base)
     if(motion){
-      target.x+=pointer.x*.006+Math.sin(now*.00019)*.003
-      target.y-=pointer.y*.006+Math.sin(now*.00013)*.003
+      target.x+=pointer.x*.006
+      target.y-=pointer.y*.006
     }
   }else if(!start && motion){
     // Integrate exponential friction independently of the display refresh rate.
@@ -73,7 +74,7 @@ function renderSky(){
   const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(55,1,.1,12)
   camera.position.z=4
   const loader=new THREE.TextureLoader()
-  const photo=loader.load('./orion.webp')
+  const photo=loader.load('./orion.webp', invalidate)
   const u={photo:{value:photo},aspect:{value:1},photoUV:{value:new THREE.Matrix3()},explore:{value:0},time:{value:0}}
   const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
     uniforms:u,depthWrite:false,depthTest:false,
@@ -118,8 +119,9 @@ function renderSky(){
   }))
   scene.add(stars)
   function resize(){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.25,Math.sqrt(2100000/(innerWidth*innerHeight))))
     renderer.setSize(innerWidth,innerHeight)
+    stars.material.uniforms.ratio.value=renderer.getPixelRatio()
     u.aspect.value=camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
   }
@@ -136,6 +138,7 @@ function renderSky(){
     camera.position.x=(pan.x-base.x)/span.x*camera.aspect*3.4
     camera.position.y=-(pan.y-base.y)/span.y*3.4
     renderer.render(scene,camera)
+    return Math.abs(u.explore.value-Number(exploring))>.002
   }
 }
 
@@ -149,14 +152,27 @@ try{draw=renderSky()}catch(error){
     holder.style.filter=exploring?'none':'brightness(.65)'
   }
 }
-let last=0
-function frame(now){
+// Keep the last frame on screen. Only drag inertia, easing and the
+// brightness transition need more frames after an input event.
+let last=0, pending=false
+function invalidate(){
+  if(pending || document.hidden)return
+  pending=true
   requestAnimationFrame(frame)
+}
+function frame(now){
+  pending=false
+  if(document.hidden)return
   const dt=Math.min(.08,(now-last)*.001)
   last=now
-  draw(now,dt,advance(now,dt))
+  const exploring=advance(now,dt)
+  const fading=draw(now,dt,exploring)
+  if(motion && (fading || pan.distanceToSquared(target)>1e-10 ||
+      (exploring && !start && velocity.lengthSq()>1e-8))) invalidate()
 }
-requestAnimationFrame(frame)
+window.addEventListener('resize',invalidate)
+document.addEventListener('visibilitychange',invalidate)
+invalidate()
 
 holder.onpointerdown=e=>{
   if(!e.isPrimary || e.button!==0)return
@@ -168,13 +184,17 @@ holder.onpointerdown=e=>{
 const delta=new THREE.Vector2()
 function move(e){
   if(!start){
-    if(motion)pointer.set(e.clientX/innerWidth-.5,.5-e.clientY/innerHeight)
+    if(motion && !main.classList.contains('exploring')){
+      pointer.set(e.clientX/innerWidth-.5,.5-e.clientY/innerHeight)
+      invalidate()
+    }
     return
   }
   if(e.pointerId!==start.id)return
   const dx=e.clientX-start.x, dy=e.clientY-start.y
   if((!dx && !dy) || (!start.moved && Math.hypot(dx,dy)<=5))return
   start.moved=true
+  invalidate()
   main.classList.add('exploring')
   $('#reset').hidden=false
   delta.set(-dx/innerWidth,-dy/innerHeight).multiply(span)
@@ -192,14 +212,13 @@ holder.onpointerup=e=>{
   // A pause before lifting means the user has already stopped.
   velocity.multiplyScalar(Math.exp(-Math.max(0,e.timeStamp-start.time-18)/40))
   start=null
+  invalidate()
 }
 holder.onlostpointercapture=e=>{
   if(start?.id!==e.pointerId)return
   velocity.set(0,0)
   start=null
-}
-document.onkeydown=e=>{
-  if(e.key==='Escape' && !$('dialog').open)resetView()
+  invalidate()
 }
 $('#info').onclick=()=>$('dialog').showModal()
 $('#close').onclick=()=>$('dialog').close()
@@ -236,3 +255,5 @@ $('#sound').onclick=()=>{
   $('#sound').setAttribute('aria-pressed',playing)
   $('#sound span:last-child').textContent=playing?'Sound on':'Sound off'
 }
+
+import './yearbook.js'

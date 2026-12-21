@@ -22,7 +22,7 @@
         </svg>
         HR <i>/</i> 2026
       </div>
-      <nav>
+      <nav><button id="logout" hidden>Sign out</button>
         <button id="sound" aria-pressed="false"><span class="wave"><b></b><b></b><b></b><b></b><b></b></span><span>Sound off</span></button>
         <span class="divider"></span>
         <button id="expand" aria-label="Enter fullscreen">
@@ -30,11 +30,45 @@
         </button>
       </nav>
     </header>
-    <section>
+    <section id="cover">
       <div class="label">The Collective Yearbook</div>
       <h1>HEAVY<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="M0-50V50M-50 0H50M-35-35L35 35M35-35L-35 35" stroke="currentColor" stroke-width="14"/></svg><br>ROTATION</h1>
+      <form id="login">
+        <input required id="code" aria-label="Invitation code" placeholder="Invitation code" autocomplete="off" autocapitalize="none">
+        <button aria-label="Enter your sky">Enter <span>→</span></button>
+        <output role="status"></output>
+      </form>
     </section>
+    <div id="atlas" hidden>
+      <div class="label">Your constellations</div>
+      <div id="groups"></div>
+    </div>
+    <div id="constellation" hidden>
+      <div class="group-title">
+        <h2 id="group"></h2>
+        <span class="label" id="size"></span>
+      </div>
+      <div id="field"><div id="map"></div></div>
+    </div>
+    <div id="reader" hidden>
+      <div class="toolbar">
+        <button id="return">← Back to constellation</button>
+        <span id="count"></span>
+        <div class="controls">
+          <button class="circle" id="prev" aria-label="Previous friend">↑</button>
+          <button id="tour"></button>
+          <button class="circle" id="next" aria-label="Next friend">↓</button>
+        </div>
+      </div>
+      <div id="feed" tabindex="0" aria-label="Friend profiles" role="region">
+        <div id="locator" role="group" aria-label="Jump to a friend">
+          <div class="pattern"></div>
+        </div>
+        <div id="cards"></div>
+      </div>
+    </div>
     <footer>
+      <button class="hint" id="back" hidden>← My sky</button>
       <span class="hint"><svg viewBox="0 0 32 24"><path d="M1 12H31 M6 7L1 12L6 17 M26 7L31 12L26 17"/><circle cx="16" cy="12" r="4" fill="#111"/></svg>Drag to explore</span>
       <button id="reset" class="hint" hidden><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset view</button>
       <button id="info" aria-label="View photograph credits"><span aria-live="polite"><span id="name">Orion Nebula</span><small>Roman / WFI</small></span><span class="info">i</span></button>
