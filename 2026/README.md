@@ -23,17 +23,19 @@ docker build -t heavy-rotation-2026 .
 docker run --rm -p 127.0.0.1:8080:8080 --mount source=heavy_rotation_local,target=/data heavy-rotation-2026
 ```
 
-For Fly, use an approved app, region and authenticated `flyctl`. Set `primary_region` to the volume's region in [fly.toml](../fly.toml). Use one Machine with one `heavy_rotation_data` volume mounted at `/data`. The single Machine can be unavailable during redeploys and recovery. [Fly Volume documentation](https://fly.io/volumes/)
+For Fly, use authenticated `flyctl`. [fly.toml](../fly.toml) targets `heavy-rotation` in Ashburn, Virginia (`iad`). Use one Machine with one `heavy_rotation_data` volume mounted at `/data`. The single Machine can be unavailable during redeploys and recovery. [Fly Volume documentation](https://fly.io/volumes/)
 
 Run these commands from the repository root after the app and any required resource changes are approved. Create the volume only if the target app needs one.
 
 ```sh
-fly volumes create heavy_rotation_data --app APP_NAME --region REGION --size 1
-fly deploy --config fly.toml --app APP_NAME --ha=false
-fly status --app APP_NAME
-curl -i https://APP_NAME.fly.dev/
-curl -f https://APP_NAME.fly.dev/healthz
+fly volumes create heavy_rotation_data --app heavy-rotation --region iad --size 1
+fly deploy --config fly.toml --app heavy-rotation --remote-only --ha=false
+fly status --app heavy-rotation
+curl -i https://heavy-rotation.fly.dev/
+curl -f https://heavy-rotation.fly.dev/healthz
 ```
+
+If the Windows remote builder fails to resolve a Codex worktree path, deploy from a regular checkout of the same commit. A temporary staging directory also works. Copy `fly.toml`, `.dockerignore`, and the files explicitly allowed by `.dockerignore`, preserving their relative paths.
 
 The build includes the public sky and its interface assets. The Docker context allowlist excludes the 2025 site, submissions, private photos and local data. Independent backups and a restore drill are part of publication.
 

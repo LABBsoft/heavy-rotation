@@ -1,5 +1,5 @@
-# Supply the approved app name with --app or set app here after approval.
-# Set primary_region to the region of the app's volume before deployment.
+app = "heavy-rotation"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"
