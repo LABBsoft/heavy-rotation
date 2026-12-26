@@ -82,8 +82,13 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   await mkdir(join(year, 'photos', 'someone'))
   await writeFile(join(year, 'photos', 'someone', 'z.heic'), 'other')
   await writeFile(file, note.replace('2026/photos/empty/', ''))
-  await assert.rejects(convert(year), /Ambiguous portrait/)
-  await writeFile(file, note.replaceAll('\n', '\r\n'))
+  assert.equal((await convert(year)).contributors[0].photos[0].source, 'photos/empty/z.heic')
+  const plain = note.replace('![[2026/photos/empty/z.heic]]', 'z.heic')
+  for (const invalid of ['../someone/z.heic', 'z.heic\nb.jpg', '']) {
+    await writeFile(file, plain.replace('z.heic', invalid))
+    await assert.rejects(convert(year), /Profile/)
+  }
+  await writeFile(file, plain.replaceAll('\n', '\r\n'))
   function cli(script, ...args) {
     return execFileSync(process.execPath, [join(here, script), ...args], {
       encoding: 'utf8', env: { ...process.env, DATA_DIR: dataDir },

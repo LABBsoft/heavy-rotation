@@ -58,10 +58,13 @@ export function parseNote(source, person) {
   }
   if (sections.size !== 3) throw new Error('Expected Top 10, Blurb and Profile photo sections')
   const section = key => sections.get(key).join('\n').trim()
-  const embed = section('Profile photo').match(/^!\[\[([^\[\]|#\\\n]+)\]\]$/)
-  if (!embed) throw new Error('Expected one plain profile image embed')
+  const profile = section('Profile photo')
+  const embed = profile.match(/^!\[\[([^\[\]|#\\\n]+)\]\]$/)
+  if (!embed && !/^[^/\\:\[\]|#\n]+\.(?:jpe?g|png|webp|hei[cf])$/i.test(profile)) {
+    throw new Error('Profile photo needs one filename or embed, e.g. portrait.jpg or ![[portrait.jpg]]')
+  }
   return {
-    portrait: embed[1],
+    portrait: embed?.[1] ?? profile,
     submission: { name: meta.display_name.trim(), blurb: section('Blurb'), favourites: ranking(section('Top 10')) },
   }
 }
@@ -77,7 +80,6 @@ export async function convert(root) {
   const notes = (await readdir(root)).filter(file => /\.md$/i.test(file) && !template.test(file)).sort()
   if (!notes.length) throw new Error('No contributor notes')
   const contributors = []
-  const bare = new Set()
   for (const file of notes) {
     try {
       const person = file.slice(0, -3)
@@ -97,7 +99,6 @@ export async function convert(root) {
       const prefix = 'photos/' + person + '/'
       const profile = files.find(name => [name, prefix + name, '2026/' + prefix + name].includes(portrait))
       if (!profile) throw new Error('Profile must match a file in ' + prefix)
-      if (portrait === profile) bare.add(profile.normalize().toLowerCase())
       const photos = [profile, ...files.filter(name => name !== profile)].map(name => ({
         key: 'p-' + digest(name).slice(0, 32), source: prefix + name,
       }))
@@ -107,18 +108,6 @@ export async function convert(root) {
     }
   }
   if (new Set(contributors.map(entry => entry.person)).size !== contributors.length) throw new Error('Duplicate person ID')
-  if (bare.size) {
-    const seen = new Set()
-    for (const entry of await readdir(join(root, 'photos'), { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue
-      for (const file of await readdir(join(root, 'photos', entry.name))) {
-        const key = file.normalize().toLowerCase()
-        if (!bare.has(key)) continue
-        if (seen.has(key)) throw new Error('Ambiguous portrait, use the full path: ' + file)
-        seen.add(key)
-      }
-    }
-  }
   return { year: 2026, contributors }
 }
 
