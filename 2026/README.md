@@ -43,7 +43,7 @@ The build includes the public sky and its interface assets. The Docker context a
 
 ## Sky controls and credits
 
-Drag to explore the Orion Nebula. A flick continues briefly after release. Hold still before releasing to stop momentum. Choose Reset view or press Escape to return to the cover. Reduced motion disables the glide. Sound is synthesized locally and starts muted.
+Drag to explore the Orion Nebula. A flick continues briefly after release. Hold still before releasing to stop momentum. Choose Reset view or press Escape to return to the cover. Reduced motion disables the glide.
 
 The sky layers a Three.js particle field over a cropped, color-graded photograph from the Nancy Grace Roman Space Telescope Wide Field Instrument. Depth and motion are artistic effects.
 
@@ -59,11 +59,11 @@ node import.js --fixtures
 node server.js --local-fixtures
 ```
 
-Open [127.0.0.1:8080/2026/](http://127.0.0.1:8080/2026/) and choose a test viewer. Dad sees Alex and Sam in Other Stars. Alex sees Trail Club and Sam sees both clubs. Una has an empty sky. All text and album art in the fixture are synthetic.
+Open [127.0.0.1:8080/2026/](http://127.0.0.1:8080/2026/) and choose a test viewer. Dad and Alex each see Alex and Sam. Sam sees Alex, Sam and Priya. Una has an empty sky. All text and album art in the fixture are synthetic.
 
 The fixture commands default to `.heavy-rotation-data/fixtures/`. Point them at the same directory with `DATA_DIR` if you override it. The fixture picker requires the loopback address and an explicitly imported fixture edition. The production server rejects fixture mode.
 
-Select a portrait to open the full-screen list at that friend. Scroll freely or use the left and right arrows. Play tour advances every 12 seconds until you navigate manually. Back or Escape returns to the constellation. The sky renders on demand and rests once the camera settles.
+Your sky shows each accessible contributor once, combining group memberships and direct grants. Gallery collects all accessible photos, including profile photos. Select a thumbnail to browse full-screen, or select a portrait in the constellation to read that friend’s profile. On phones, swipe left for the next friend and right for the previous friend. Each profile scrolls vertically on its own. On desktop, scroll through the list or use the left and right arrow keys. Long blurbs and notes can be expanded with Show more. Back or Escape returns to the constellation. The WebGL scene renders on demand. The sky drifts slowly. Reduced motion skips decorative effects and transitions.
 
 ## Import an edition
 
@@ -153,3 +153,15 @@ Run the curator commands from `2026/`. Set `DATA_DIR` to the intended edition da
 5. For release, verify the target database and the final audience report. Run `node curator.js publish` against the intended database and check the published service with a curator-controlled invitation before sharing links. Run `node curator.js unpublish` to close access immediately. Republishing re-enables existing invitations and unexpired sessions unless they have been revoked. A subsequent import applies the manifest's `published` flag.
 
 GitHub Pages is disabled. The deployment workflow is manual only.
+
+## Mobile preview
+
+Import `fixtures/mobile/edition.json` with `node import.js fixtures/mobile/edition.json` into a fresh local data directory. Use the same `DATA_DIR` for the server and invitation commands. Viewer `sam` can see both clubs. Each pick has a title, artist, category and note. Imports also accept `type` for category and `credit` for artist. The database stores the artist as `credit`. Credits and notes are optional.
+
+Opening a profile or pausing on it for 450 ms marks its star as visited. Progress resets on reload or sign-out.
+
+The four fictional profiles use Unsplash stock portraits. The names and recommendations are unrelated to the people pictured.
+[Alex](https://images.unsplash.com/photo-1500648767791-00dcc994a43e) ·
+[Sam](https://images.unsplash.com/photo-1534528741775-53994a69daeb) ·
+[Priya](https://images.unsplash.com/photo-1531123897727-8f129e1688ce) ·
+[Dad](https://images.unsplash.com/photo-1506794778202-cad84cf45f1d)

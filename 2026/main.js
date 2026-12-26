@@ -6,7 +6,9 @@ import * as THREE from 'three'
 
 const $ = s => document.querySelector(s)
 const holder=$('#sky'), main=$('main')
-const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const preference=matchMedia('(prefers-reduced-motion: reduce)')
+let motion=!preference.matches
+preference.addEventListener('change',()=>{ motion=!preference.matches; invalidate() })
 const base=new THREE.Vector2(), span=new THREE.Vector2()
 const low=new THREE.Vector2(), high=new THREE.Vector2()
 const pointer=new THREE.Vector2(), velocity=new THREE.Vector2()
@@ -76,7 +78,7 @@ function renderSky(){
   camera.position.z=4
   const loader=new THREE.TextureLoader()
   const photo=loader.load(orion, invalidate)
-  const u={photo:{value:photo},aspect:{value:1},photoUV:{value:new THREE.Matrix3()},explore:{value:0},time:{value:0}}
+  const u={photo:{value:photo},aspect:{value:1},photoUV:{value:new THREE.Matrix3()},explore:{value:0}}
   const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
     uniforms:u,depthWrite:false,depthTest:false,
     vertexShader:`varying vec2 coord;
@@ -102,13 +104,13 @@ function renderSky(){
   for(let i=0;i<3900;i++)positions.push((Math.random()-.5)*16,(Math.random()-.5)*7,Math.random()*4.5-2)
   points.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
   const stars=new THREE.Points(points,new THREE.ShaderMaterial({
-    uniforms:{time:u.time,ratio:{value:Math.min(2,devicePixelRatio)}},
+    uniforms:{ratio:{value:Math.min(2,devicePixelRatio)}},
     transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    vertexShader:`uniform float time,ratio; varying float glow;
+    vertexShader:`uniform float ratio; varying float glow;
     void main(){
       vec4 pos=modelViewMatrix*vec4(position,1.);
       float seed=fract(position.x*333.);
-      glow=(.26+.56*seed)*(.8+.2*sin(time*1.3+position.y*335.));
+      glow=(.26+.56*seed)*.8;
       gl_PointSize=ratio*(1.3+3.*pow(seed,10.)) * 3.2/-pos.z;
       gl_Position=projectionMatrix*pos;
     }`,
@@ -128,10 +130,9 @@ function renderSky(){
   }
   resize()
   window.addEventListener('resize',resize)
-  return (now,dt,exploring)=>{
+  return (_,dt,exploring)=>{
     if(!photo.image)return
     if(!renderer.domElement.parentNode)holder.append(renderer.domElement)
-    u.time.value=motion?now*.001:0
     u.explore.value+=((exploring?1:0)-u.explore.value)*(motion?1-Math.exp(-dt*7):1)
     u.photoUV.value.set(span.x,0,pan.x-span.x/2,
                         0,span.y,pan.y-span.y/2,
@@ -167,7 +168,7 @@ function frame(now){
   const dt=Math.min(.08,(now-last)*.001)
   last=now
   const exploring=advance(now,dt)
-  const fading=draw(now,dt,exploring)
+  const fading=draw(now,dt,exploring || main.classList.contains('sky-open'))
   if(motion && (fading || pan.distanceToSquared(target)>1e-10 ||
       (exploring && !start && velocity.lengthSq()>1e-8))) invalidate()
 }
@@ -230,31 +231,5 @@ if(!document.fullscreenEnabled){
 }
 $('#expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 document.onfullscreenchange=()=>$('#expand').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen')
-
-let audio,gain,playing=false
-$('#sound').onclick=()=>{
-  if(!audio){
-    audio=new AudioContext()
-    gain=audio.createGain()
-    gain.gain.value=0
-    gain.connect(audio.destination)
-    for(const [i,hz] of [73.42,110,146.83,220.3,277.18,329.63,440].entries()){
-      const voice=audio.createOscillator(), volume=audio.createGain()
-      const lfo=audio.createOscillator(), amount=audio.createGain()
-      voice.frequency.value=hz
-      volume.gain.value=amount.gain.value=.065/(1+i*.45)
-      lfo.frequency.value=.034+i*.012
-      lfo.connect(amount).connect(volume.gain)
-      voice.connect(volume).connect(gain)
-      lfo.start()
-      voice.start()
-    }
-  }
-  audio.resume()
-  playing=!playing
-  gain.gain.setTargetAtTime(playing?.7:0,audio.currentTime,playing?.5:.08)
-  $('#sound').setAttribute('aria-pressed',playing)
-  $('#sound span:last-child').textContent=playing?'Sound on':'Sound off'
-}
 
 import './yearbook.js'

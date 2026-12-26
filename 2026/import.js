@@ -60,8 +60,8 @@ export async function importEdition(file, dataDir, { fixture = false } = {}) {
     const person = id(entry.person, 'submission person')
     const blurb = text(entry.blurb, 'submission blurb')
     const favourites = list(entry.favourites, 'favourites').map(item => [
-      text(item.title, 'favourite title'), text(item.type, 'favourite type'),
-      text(item.credit === undefined ? '' : item.credit, 'credit'),
+      text(item.title, 'favourite title'), text(item.category ?? item.type, 'favourite type'),
+      text(item.credit === undefined ? (item.artist ?? '') : item.credit, 'credit'),
       text(item.note === undefined ? '' : item.note, 'note'),
     ])
     const photos = []

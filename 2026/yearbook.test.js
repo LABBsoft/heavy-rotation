@@ -67,6 +67,16 @@ test('local fixture viewers see only current, edition-scoped grants and membersh
   assert.deepEqual(await groups(alex), [['trail', 2]])
   assert.deepEqual(await groups(sam), [['radio', 2], ['trail', 2]])
 
+  const people = async cookie => (await get('/2026/people', cookie)).json()
+  await get('/2026/people', null, 401)
+  assert.deepEqual(await people(empty), [])
+  assert.deepEqual((await people(dad)).map(row => row.name), ['Alex Vale', 'Sam Brook'])
+  assert.deepEqual((await people(alex)).map(row => row.name), ['Alex Vale', 'Sam Brook'])
+  const combined = await people(sam)
+  assert.deepEqual(combined.map(row => row.name), ['Alex Vale', 'Sam Brook', 'Priya Moss'])
+  assert.equal(new Set(combined.flatMap(row => row.photos)).size, 4)
+  assert.equal(combined.flatMap(row => row.photoDetails).length, 4)
+
   const dadRoster = await roster('other-stars', dad)
   assert.deepEqual(dadRoster.map(person => person.name), ['Alex Vale', 'Sam Brook'])
   assert.deepEqual(Object.keys(dadRoster[0]).sort(), ['blurb', 'favourites', 'name', 'photoDetails', 'photos'])
@@ -103,6 +113,7 @@ test('local fixture viewers see only current, edition-scoped grants and membersh
   db.exec("DELETE FROM memberships WHERE person_id = 'dad'")
   assert.deepEqual(await groups(dad), [['other-stars', 1]])
   await get(dadRoster[0].photos[0].slice(4), dad, 404)
+  assert.deepEqual((await people(dad)).map(row => row.name), ['Sam Brook'])
 
   db.exec(`
     INSERT INTO editions VALUES (2027, 1, 1);
@@ -113,6 +124,7 @@ test('local fixture viewers see only current, edition-scoped grants and membersh
   assert.deepEqual(prepareAudience(db).roster(2027, 'dad', 'other-stars').map(person => person.blurb), ['Next year'])
   assert.deepEqual(await groups(dad), [['other-stars', 1]])
   db.exec('UPDATE editions SET published = 0 WHERE year = 2026')
+  assert.deepEqual(await people(sam), [])
   assert.deepEqual(await groups(dad), [])
   await get('/2026/groups/other-stars', dad, 404)
   await get(dadRoster[1].photos[0].slice(4), dad, 404)
@@ -158,4 +170,20 @@ test('a failed snapshot import preserves the existing edition', async t => {
   assert.equal((await app.inject({
     method: 'POST', url: '/api/local/viewer', headers: local, payload: { viewer: 'dad' },
   })).statusCode, 404)
+})
+
+test('mobile sample includes ten complete picks per contributor', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'hr-mobile-'))
+  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  await importEdition(fileURLToPath(new URL('./fixtures/mobile/edition.json', import.meta.url)), dataDir)
+  const db = openDatabase(dataDir)
+  t.after(() => db.close())
+  const counts = db.prepare(`
+    SELECT COUNT(*) AS n FROM favourites JOIN submissions USING(year, person_id)
+    JOIN photos USING(year, person_id)
+    WHERE photos.position = 0 AND length(photos.bytes) AND blurb <> ''
+      AND title <> '' AND credit <> '' AND kind <> '' AND note <> ''
+    GROUP BY person_id
+  `).all()
+  assert.deepEqual(counts.map(row => row.n), [10, 10, 10, 10])
 })

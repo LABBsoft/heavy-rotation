@@ -99,7 +99,15 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
       !distinct(data.contributors.map(entry => entry.person))) throw new Error('Invalid edition manifest')
   const contributors = data.contributors.filter(entry => !person || entry.person === person)
   if (!contributors.length) throw new Error('No matching contributors')
-  contributors.forEach(validateContributor)
+  for (const entry of contributors) {
+    if (Array.isArray(entry.submission?.favourites)) {
+      for (const item of entry.submission.favourites) {
+        if (item.category != null) item.type = item.category
+        if (item.credit === undefined && item.artist != null) item.credit = item.artist
+      }
+    }
+    validateContributor(entry)
+  }
 
   let edition, targets
   if (inventory) {
