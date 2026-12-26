@@ -89,7 +89,7 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
       encoding: 'utf8', env: { ...process.env, DATA_DIR: dataDir },
     })
   }
-  const template = '~~ Obsidian Submission Template.md'
+  const template = '~~Obsidian_Submission_Template.md'
   await writeFile(join(year, template), 'Unfilled template')
   await writeFile(join(root, 'unrelated.md'), 'Ignore this vault note')
   cli('obsidian.js', '--folder', root, '--dry-run')

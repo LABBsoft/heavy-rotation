@@ -73,7 +73,7 @@ async function checkPath(path, directory = false) {
 
 export async function convert(root) {
   await checkPath(join(root, 'photos'), true)
-  const template = /^~~\s*Obsidian Submission Template\.md$/i
+  const template = /^~~\s*Obsidian[ _]Submission[ _]Template\.md$/i
   const notes = (await readdir(root)).filter(file => /\.md$/i.test(file) && !template.test(file)).sort()
   if (!notes.length) throw new Error('No contributor notes')
   const contributors = []
