@@ -132,7 +132,11 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   const template = '~~Obsidian_Submission_Template.md'
   await writeFile(join(year, template), 'Unfilled template')
   await writeFile(join(root, 'unrelated.md'), 'Ignore this vault note')
-  assert.match(cli('obsidian.js', '--folder', root, '--dry-run'), /empty: skipped 2 MP4/)
+  const progress = cli('obsidian.js', '--folder', root, '--dry-run')
+  assert.match(progress, /empty: skipped 2 MP4/)
+  assert.ok(progress.includes('[1/3] Checking photos/empty/z.heic'))
+  assert.ok(progress.includes('[3/3] Checking photos/empty/b.jpg'))
+  assert.match(progress, /Validated 3 photos for 1 contributor/)
   assert.deepEqual((await readdir(year)).sort(), ['empty.md', 'photos', template])
   assert.match(cli('obsidian.js', '--folder', root, '--output', 'inventory.json'), /empty: skipped 2 MP4/)
   assert.doesNotMatch(await readFile(manifest, 'utf8'), /\.mp4/i)

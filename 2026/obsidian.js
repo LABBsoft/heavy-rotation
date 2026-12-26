@@ -149,9 +149,19 @@ if (import.meta.main) {
       throw new Error('Usage: node obsidian.js --folder DIRECTORY (--dry-run | --output NAME.json)')
     }
     const root = await submissionFolder(folder)
+    console.log('Scanning submission notes and photo folders…')
     const data = await convert(root, console.log)
     if (dryRun) {
-      console.log(await preparePhotos({ data, root, dryRun, inventory: { edition: false, targets: [] } }))
+      const paths = new Map(data.contributors.flatMap(({ person, photos }) =>
+        photos.map(photo => [person + '/' + photo.key, photo.source])))
+      const started = performance.now()
+      const report = await preparePhotos({
+        data, root, dryRun, inventory: { edition: false, targets: [] },
+        onProgress: (current, total, source) => console.log(`[${current}/${total}] Checking ${source}`),
+      })
+      if (report.missing.length) throw new Error('Missing photos: ' + report.missing.map(key => paths.get(key)).join(', '))
+      const seconds = ((performance.now() - started) / 1000).toFixed(1)
+      console.log(`Validated ${report.new.length} photo${report.new.length === 1 ? '' : 's'} for ${data.contributors.length} contributor${data.contributors.length === 1 ? '' : 's'} in ${seconds}s.`)
     } else {
       await writeFile(join(root, output), JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
       console.log('Wrote ' + join(root, output) + ' for ' + data.contributors.length + ' contributors')

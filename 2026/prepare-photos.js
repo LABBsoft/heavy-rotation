@@ -7,7 +7,7 @@ import { defaultDataDir, openDatabase } from './database.js'
 import { digest, photoFormats, revisionPath } from './photo-storage.js'
 import { readTarget, targetDigest } from './publish-photos.js'
 
-async function decodeHeic(bytes) {
+async function decodeHeic(bytes, dryRun) {
   const { default: decode } = await import('heic-decode')
   const images = await decode.all({ buffer: bytes })
   try {
@@ -15,6 +15,8 @@ async function decodeHeic(bytes) {
       throw new Error('Expected one HEIC still up to 80 MP')
     }
     const { data, width, height } = await images[0].decode()
+    // The decoder already read every pixel. Validation needs no PNG round trip.
+    if (dryRun) return
     return sharp(data, { raw: { width, height, channels: 4 } }).removeAlpha().png().toBuffer()
   } finally {
     images.dispose()
@@ -26,7 +28,10 @@ async function prepareImage(bytes, { stage, year, id, revision, single, heic, dr
   // Some exports keep the HEIC suffix after converting to JPEG, PNG or WebP.
   // HEIF containers have a file type box. Let Sharp sniff other image bytes.
   const useHeic = heic && bytes.toString('latin1', 4, 8) === 'ftyp'
-  if (useHeic) bytes = await decodeHeic(bytes)
+  if (useHeic) {
+    bytes = await decodeHeic(bytes, dryRun)
+    if (dryRun) return
+  }
   const image = sharp(bytes, { failOn: 'warning', limitInputPixels: 80_000_000 })
   const source = await image.metadata()
   if (!Object.hasOwn(photoFormats, source.format) || (source.pages ?? 1) > 1) {
@@ -92,7 +97,7 @@ async function readSource(root, source) {
   return readFile(path)
 }
 
-export async function preparePhotos({ manifest, stage, dataDir, person, photosOnly, dryRun, single, inventory, data, root, flyTarget }) {
+export async function preparePhotos({ manifest, stage, dataDir, person, photosOnly, dryRun, single, inventory, data, root, flyTarget, onProgress }) {
   if (photosOnly && !person) throw new Error('--photos-only requires --person')
   if (!data) {
     const file = await realpath(manifest)
@@ -131,6 +136,8 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
   const settings = JSON.stringify({ pipeline: 1, single: Boolean(single), versions: sharp.versions })
   const report = { new: [], changed: [], unchanged: [], missing: [], removed: [] }
   const job = { id: randomUUID(), year: data.year, edition, flyTarget, changes: [] }
+  const total = contributors.reduce((count, entry) => count + entry.photos.length, 0)
+  let current = 0
   if (!dryRun) await mkdir(stage, { mode: 0o700 })
   for (const [index, entry] of contributors.entries()) {
     const { person } = entry
@@ -154,6 +161,8 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
     }
     const byKey = new Map(before.map(photo => [photo.key, photo]))
     for (const photo of entry.photos) {
+      current++
+      onProgress?.(current, total, photo.source)
       const label = person + '/' + photo.key
       const old = byKey.get(photo.key) ?? (photo.legacyId && byKey.get(photo.legacyId))
       if (photo.legacyId && (!old || old.id !== photo.legacyId || (old.revision && old.key !== photo.key))) {
