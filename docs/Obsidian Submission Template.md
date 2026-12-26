@@ -29,4 +29,4 @@ display_name: ""
 
 ## Profile photo
 
-%% Enter one filename, e.g. portrait.jpg or ![[portrait.jpg]]. It resolves inside photos/<person_id>/. Every other photo in the folder appears in filename order. Use 01-, 02-, etc. for custom order. %%
+%% Enter one filename, e.g. portrait.jpg or ![[portrait.jpg]]. It resolves inside photos/<person_id>/. Every other photo in the folder appears in filename order. MP4 videos are skipped. Use 01-, 02-, etc. for custom order. %%

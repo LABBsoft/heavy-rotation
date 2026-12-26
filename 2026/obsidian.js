@@ -76,7 +76,7 @@ async function checkPath(path, directory = false) {
   if (directory ? !stat.isDirectory() : !stat.isFile()) throw new Error('Unexpected path or symbolic link: ' + path)
 }
 
-export async function convert(root) {
+export async function convert(root, report = () => {}) {
   await checkPath(join(root, 'photos'), true)
   const template = /^~~\s*Obsidian[ _]Submission[ _]Template\.md$/i
   const notes = (await readdir(root)).filter(file => /\.md$/i.test(file) && !template.test(file)).sort()
@@ -89,18 +89,26 @@ export async function convert(root) {
       const { portrait, submission } = parseNote(await readFile(join(root, file), 'utf8'), person)
       const directory = join(root, 'photos', person)
       await checkPath(directory, true)
-      const files = (await readdir(directory)).filter(name => !['.DS_Store', 'Thumbs.db'].includes(name)).sort()
+      const files = []
+      let videos = 0
       const unique = new Set()
-      for (const name of files) {
+      for (const name of (await readdir(directory)).sort()) {
+        if (name === '.DS_Store' || name === 'Thumbs.db') continue
         await checkPath(join(directory, name))
+        if (/\.mp4$/i.test(name)) {
+          videos++
+          continue
+        }
         const key = name.normalize().toLowerCase()
         if (!/\.(jpe?g|png|webp|hei[cf])$/i.test(name) || /[\\:|#\[\]\x00-\x1f]/.test(name) ||
             name.trim() !== name || unique.has(key)) throw new Error('Unsupported or ambiguous photo: ' + name)
         unique.add(key)
+        files.push(name)
       }
+      if (videos) report(person + ': skipped ' + videos + ' MP4 file(s) (local only)')
       const prefix = 'photos/' + person + '/'
       const profile = files.find(name => [name, prefix + name, '2026/' + prefix + name].includes(portrait))
-      if (!profile) throw new Error('Profile must match a file in ' + prefix)
+      if (!profile) throw new Error('Profile must match a still image in ' + prefix)
       const photos = [profile, ...files.filter(name => name !== profile)].map(name => ({
         key: 'p-' + digest(name).slice(0, 32), source: prefix + name,
       }))
@@ -141,7 +149,7 @@ if (import.meta.main) {
       throw new Error('Usage: node obsidian.js --folder DIRECTORY (--dry-run | --output NAME.json)')
     }
     const root = await submissionFolder(folder)
-    const data = await convert(root)
+    const data = await convert(root, console.log)
     if (dryRun) {
       console.log(await preparePhotos({ data, root, dryRun, inventory: { edition: false, targets: [] } }))
     } else {

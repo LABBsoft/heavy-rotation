@@ -88,7 +88,9 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   for (const name of ['b.jpg', 'a.JPG']) {
     await sharp({ create: { width: 60, height: 48, channels: 3, background: 'red' } }).jpeg().toFile(join(folder, name))
   }
-  for (const path of ['../empty/z.heic', 'photos/other/z.heic', 'missing.jpg']) {
+  await writeFile(join(folder, 'clip.mp4'), 'local video')
+  await writeFile(join(folder, 'second.MP4'), 'local video')
+  for (const path of ['clip.mp4', '../empty/z.heic', 'photos/other/z.heic', 'missing.jpg']) {
     await writeFile(file, note.replace('2026/photos/empty/z.heic', path))
     await assert.rejects(convert(year), /Profile/)
   }
@@ -110,9 +112,11 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   const template = '~~Obsidian_Submission_Template.md'
   await writeFile(join(year, template), 'Unfilled template')
   await writeFile(join(root, 'unrelated.md'), 'Ignore this vault note')
-  cli('obsidian.js', '--folder', root, '--dry-run')
+  assert.match(cli('obsidian.js', '--folder', root, '--dry-run'), /empty: skipped 2 MP4/)
   assert.deepEqual((await readdir(year)).sort(), ['empty.md', 'photos', template])
-  cli('obsidian.js', '--folder', root, '--output', 'inventory.json')
+  assert.match(cli('obsidian.js', '--folder', root, '--output', 'inventory.json'), /empty: skipped 2 MP4/)
+  assert.doesNotMatch(await readFile(manifest, 'utf8'), /\.mp4/i)
+  assert.equal(await readFile(join(folder, 'clip.mp4'), 'utf8'), 'local video')
   cli('obsidian.js', '--folder', year, '--output', 'direct.json')
   assert.deepEqual(await readFile(manifest), await readFile(join(year, 'direct.json')))
   const record = JSON.parse(await readFile(manifest)).contributors[0]
