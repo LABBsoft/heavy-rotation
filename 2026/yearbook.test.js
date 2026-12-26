@@ -174,10 +174,13 @@ test('a failed snapshot import preserves the existing edition', async t => {
 
 test('mobile sample includes ten complete picks per contributor', async t => {
   const dataDir = await mkdtemp(join(tmpdir(), 'hr-mobile-'))
-  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  let db
+  t.after(async () => {
+    db?.close()
+    await rm(dataDir, { recursive: true, force: true })
+  })
   await importEdition(fileURLToPath(new URL('./fixtures/mobile/edition.json', import.meta.url)), dataDir)
-  const db = openDatabase(dataDir)
-  t.after(() => db.close())
+  db = openDatabase(dataDir)
   const counts = db.prepare(`
     SELECT COUNT(*) AS n FROM favourites JOIN submissions USING(year, person_id)
     JOIN photos USING(year, person_id)
