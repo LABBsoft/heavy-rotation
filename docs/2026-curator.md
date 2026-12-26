@@ -1,0 +1,79 @@
+# Private 2026 submissions
+
+Run the commands below in PowerShell from the repository's `2026` package. Use Node 24.11+ and `npm ci` including dev dependencies. Keep the vault, manifests, stages, database, backups and console output outside Git, Vite and any public share. Use a private directory with restricted permissions. All example names are fictional.
+
+## Arrange the vault
+
+Copy the [submission template](Obsidian%20Submission%20Template.md) once per contributor.
+
+```text
+D:\Private\Vault\2026\
+  person-01.md
+  photos\person-01\
+    portrait.heic
+    01-lake.jpg
+    02-city.jpg
+```
+
+- All top-level Markdown files are submissions. Use the exact existing ID and display name. IDs are 1–64 lowercase ASCII letters, digits and hyphens, starting with a letter or digit. Use numeric YAML year 2026 and quote string values, especially numeric IDs. Each required heading appears once. Obsidian `%%` comments are stripped.
+- Use the five template columns. Each rank 1 through 10 must occur once. Rows are sorted numerically. Title and type are required, credit and note optional. Keep each pick on one line. Write `\|` for a literal pipe. The blurb may be empty. Internal blank lines are preserved. Text is displayed literally.
+- Put one plain embed in Profile photo, e.g. `![[2026/photos/person-01/portrait.heic]]`. The year prefix is optional. A bare filename must be unique across the photo folders and belong to that person. Match spelling and case exactly. No aliases, resize suffixes, traversal, subfolders, symlinks or case/Unicode-equivalent filenames.
+- Review the whole photo folder. **Every other image becomes gallery content**, even if never embedded. Legacy Gallery sections are ignored. Names sort by JavaScript UTF-16 code unit order, case-sensitive. Use zero-padded prefixes before the first import. Keep filenames stable. Keys derive from the exact filename, so changing the portrait or replacing file contents retains IDs. A rename or omission of a previously published file fails the full order check. Restore it or explicitly reconcile keys, order and removals using the [photo manifest instructions](../2026/README.md). For legacy SQLite photos supply the matching `legacyId` on each photo before the first migration. Never guess mappings.
+- Use still JPEG, PNG, WebP, HEIC or HEIF files up to 80 MP. Keep sidecars elsewhere. Only Thumbs.db and .DS_Store are skipped. HEIC uses the installed heic-decode/libheif WebAssembly decoder locally and produces a full-size JPEG plus applicable WebP variants. No system HEIC codec required. Check orientation and colour on representative phone files. For unsupported codecs, sequences or multi-image files, export one oriented JPEG privately before importing. Retain the original archive.
+
+## Validate and rehearse locally
+
+```powershell
+npm ci
+$year = 'D:\Private\Vault\2026'
+$manifest = Join-Path $year 'edition-001.json'
+node obsidian.js --folder $year --dry-run
+node obsidian.js --folder $year --output edition-001.json
+```
+
+Dry run parses and decodes against an empty inventory without writing a manifest, stage or database. Output creates a new file in the year folder and never overwrites one. Inspect it privately. Conversion alone checks structure and paths. Preparation checks image contents. Stop on any failed command.
+
+```powershell
+$env:DATA_DIR = 'D:\Private\rehearsal'
+New-Item -ItemType Directory -Path $env:DATA_DIR
+$stage = 'D:\Private\local-001'
+node prepare-photos.js --manifest $manifest --dry-run
+node prepare-photos.js --manifest $manifest --stage $stage
+node publish-photos.js apply --stage $stage
+node curator.js preview
+```
+
+Use a separate synthetic rehearsal directory. The preparer's inventory comparison opens and initializes SQLite even for its dry run. A fresh edition starts unpublished with no audience. The incremental manifest adds contributors and sets `updateSubmission: true` to replace the supplied contributors' complete blurb and ranking. Blank fields clear previous text. An existing name mismatch stops preparation. Older photo manifests omit this opt-in and keep existing writing. The optional favourite strings are `credit` and `note` in both manifest formats. The roster API returns `[title, type]` for old entries or `[title, type, credit, note]` with an empty string for an absent field.
+
+Omitted people stay intact. No memberships, groups, grants, invitations or sessions are created or replaced by conversion. Existing memberships can make a new submission visible immediately in a published edition. Plan and review audiences separately. The full replacement command `import.js` is unsuitable for partial input. Once the first incremental job commits, it blocks full replacement. Establish the intended roster and groups separately before that job.
+
+## Prepare against Fly and explicitly activate
+
+First rehearse on a synthetic Machine. This requires the updated server image with the publisher, migration and Fly helper running on one Machine with the intended private volume mounted at `/data`. Use authenticated Fly CLI with `ssh console --machine` and `ssh sftp put --machine --mode`. Verify app, Machine, mount, audience, current publication status, space and independent restorable backups before activation. The commands do not deploy the app or change the publication flag.
+
+```powershell
+$app = 'heavy-rotation'
+fly status --app $app
+$machine = 'REPLACE_WITH_VOLUME_MACHINE_ID'
+$stage = 'D:\Private\fly-001'
+node fly-photos.js prepare --app $app --machine $machine --manifest $manifest --stage $stage
+fly ssh console --app $app --machine $machine -C 'node /app/2026/curator.js preview'
+```
+
+Prepare reads private inventory and publication status over SSH and builds a fresh local stage. It sends no submissions. Review the affected IDs, additions, writing, photo order and prepared files in that stage. Preview shows the current audience. Changes on a published service take effect at commit. If an offline review is needed, unpublish separately before preparing.
+
+```powershell
+node fly-photos.js apply --app $app --machine $machine --stage $stage
+fly ssh console --app $app --machine $machine -C 'node /app/2026/curator.js preview'
+```
+
+Apply uploads the receipt and only missing prepared files over SFTP to `/data/photo-inbox/<job-id>/<checksum>/`. It rejects grant changes, single-file mode and unprepared images in affected submissions. The publisher verifies checksums, installs revisions and atomically activates references and writing after checking for stale submissions and publication changes. Retry the same apply after interruption. Use one transfer at a time. If stale, prepare a new stage. Transfers use one SFTP call per missing file and can be slow. Allow space for the inbox, pending copies, live revisions and rollback history. Retain prior revisions. Inbox cleanup and storage sizing are separate operations.
+
+Verify allowed and denied viewers and downloads on desktop and phone. To undo the reviewed job on the same Machine, use its UUID from the report.
+
+```powershell
+$job = 'REPLACE_WITH_JOB_UUID'
+fly ssh console --app $app --machine $machine -C "node /app/2026/publish-photos.js rollback --job $job"
+```
+
+Rollback refuses later changes to affected submissions and preserves subsequent access decisions. The automated test substitutes a temporary filesystem for SSH/SFTP and runs the real remote helper and SQLite publisher. Live Fly, backup capacity and browser checks remain release tasks.

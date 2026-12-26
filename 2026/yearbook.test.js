@@ -72,6 +72,8 @@ test('local fixture viewers see only current, edition-scoped grants and membersh
   assert.deepEqual(Object.keys(dadRoster[0]).sort(), ['blurb', 'favourites', 'name', 'photoDetails', 'photos'])
   assert.match(dadRoster[0].blurb, /<h2>Moon log<\/h2>/)
   assert.equal(dadRoster[0].favourites.length, 10)
+  assert.deepEqual(dadRoster[0].favourites[0],
+    ['Paper Moons', 'Album', 'The Lanterns', 'I kept coming back to the quiet last track.'])
   assert.deepEqual(dadRoster[0].favourites[9], ['The Tenth Track', 'Film'])
   await get('/2026/groups/radio', dad, 404)
   await get('/2026/groups/other-stars', alex, 404)

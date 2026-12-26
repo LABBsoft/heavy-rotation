@@ -7,11 +7,30 @@ import { defaultDataDir, openDatabase } from './database.js'
 import { digest, photoFormats, revisionPath } from './photo-storage.js'
 import { readTarget, targetDigest } from './publish-photos.js'
 
-async function prepareImage(bytes, { stage, year, id, revision, single }) {
+async function decodeHeic(bytes) {
+  const { default: decode } = await import('heic-decode')
+  const images = await decode.all({ buffer: bytes })
+  try {
+    if (images.length !== 1 || images[0].width * images[0].height > 80_000_000) {
+      throw new Error('Expected one HEIC still up to 80 MP')
+    }
+    const { data, width, height } = await images[0].decode()
+    return sharp(data, { raw: { width, height, channels: 4 } }).removeAlpha().png().toBuffer()
+  } finally {
+    images.dispose()
+  }
+}
+
+async function prepareImage(bytes, { stage, year, id, revision, single, heic, dryRun }) {
+  if (heic) bytes = await decodeHeic(bytes)
   const image = sharp(bytes, { failOn: 'warning', limitInputPixels: 80_000_000 })
   const source = await image.metadata()
   if (!Object.hasOwn(photoFormats, source.format) || (source.pages ?? 1) > 1) {
     throw new Error('Expected a still PNG, JPEG or WebP photo')
+  }
+  if (dryRun) {
+    await image.stats()
+    return
   }
   const directory = revisionPath(stage, year, id, revision)
   await mkdir(directory, { recursive: true, mode: 0o700 })
@@ -25,7 +44,7 @@ async function prepareImage(bytes, { stage, year, id, revision, single }) {
     return Math.max(info.width, info.height)
   }
   const oriented = image.autoOrient()
-  const edge = await write('original', oriented.clone(), source.format)
+  const edge = await write('original', oriented.clone(), heic ? 'jpeg' : source.format)
   if (single) variants.original.single = true
   else {
     for (const [size, limit] of [['small', 480], ['medium', 1600]]) {
@@ -53,7 +72,8 @@ function validateContributor(entry) {
   }
   if (entry.submission && (!isText(entry.submission.name) || !isText(entry.submission.blurb) ||
       !Array.isArray(entry.submission.favourites) ||
-      !entry.submission.favourites.every(item => isText(item.title) && isText(item.type)))) {
+      !entry.submission.favourites.every(item => isText(item.title) && isText(item.type) &&
+        [item.credit, item.note].every(value => value === undefined || isText(value))))) {
     throw new Error('Invalid new submission')
   }
 }
@@ -68,28 +88,37 @@ async function readSource(root, source) {
   return readFile(path)
 }
 
-export async function preparePhotos({ manifest, stage, dataDir, person, photosOnly, dryRun, single }) {
+export async function preparePhotos({ manifest, stage, dataDir, person, photosOnly, dryRun, single, inventory, data, root, flyTarget }) {
   if (photosOnly && !person) throw new Error('--photos-only requires --person')
-  const file = await realpath(manifest)
-  const data = JSON.parse(await readFile(file, 'utf8'))
+  if (!data) {
+    const file = await realpath(manifest)
+    root = dirname(file)
+    data = JSON.parse(await readFile(file, 'utf8'))
+  }
   if (data.year !== 2026 || !Array.isArray(data.contributors) ||
       !distinct(data.contributors.map(entry => entry.person))) throw new Error('Invalid edition manifest')
   const contributors = data.contributors.filter(entry => !person || entry.person === person)
   if (!contributors.length) throw new Error('No matching contributors')
   contributors.forEach(validateContributor)
 
-  const db = openDatabase(dataDir)
   let edition, targets
-  try {
-    db.exec('BEGIN')
-    edition = Boolean(db.prepare('SELECT 1 FROM editions WHERE year = ?').get(data.year))
-    targets = contributors.map(({ person }) => readTarget(db, data.year, person))
-  } finally {
-    db.close()
+  if (inventory) {
+    edition = inventory.edition
+    targets = contributors.map(({ person }) => inventory.targets.find(row => row.person === person)?.target ??
+      { photos: [], name: null, submission: null, favourites: [], version: null })
+  } else {
+    const db = openDatabase(dataDir)
+    try {
+      db.exec('BEGIN')
+      edition = Boolean(db.prepare('SELECT 1 FROM editions WHERE year = ?').get(data.year))
+      targets = contributors.map(({ person }) => readTarget(db, data.year, person))
+    } finally {
+      db.close()
+    }
   }
   const settings = JSON.stringify({ pipeline: 1, single: Boolean(single), versions: sharp.versions })
   const report = { new: [], changed: [], unchanged: [], missing: [], removed: [] }
-  const job = { id: randomUUID(), year: data.year, edition, changes: [] }
+  const job = { id: randomUUID(), year: data.year, edition, flyTarget, changes: [] }
   if (!dryRun) await mkdir(stage, { mode: 0o700 })
   for (const [index, entry] of contributors.entries()) {
     const { person } = entry
@@ -97,6 +126,20 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
     const { photos: before } = target
     const addition = target.submission ? null : entry.submission
     if (!target.submission && (photosOnly || !addition)) throw new Error('New contributor needs submission details: ' + person)
+    let edit
+    if (entry.updateSubmission === true && !photosOnly) {
+      const next = entry.submission
+      if (!next || (target.name !== null && target.name !== next.name)) {
+        throw new Error('Check display name against existing roster: ' + person)
+      }
+      const changed = target.favourites.length !== next.favourites.length ||
+        target.favourites.some(({ title, kind, credit = '', note = '' }, index) => {
+          const item = next.favourites[index]
+          return title !== item.title || kind !== item.type ||
+            credit !== (item.credit ?? '') || note !== (item.note ?? '')
+        })
+      if (target.submission && (changed || target.submission.blurb !== next.blurb)) edit = next
+    }
     const byKey = new Map(before.map(photo => [photo.key, photo]))
     for (const photo of entry.photos) {
       const label = person + '/' + photo.key
@@ -109,21 +152,22 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
       }
       let bytes
       try {
-        bytes = await readSource(dirname(file), photo.source)
+        bytes = await readSource(root, photo.source)
       } catch (error) {
         if (error.code !== 'ENOENT') throw error
         report.missing.push(label)
         continue
       }
-      const fingerprint = digest(settings + ':' + digest(bytes))
+      const heic = /\.hei[cf]$/i.test(photo.source)
+      const fingerprint = digest(settings + (heic ? ':heic-v1' : '') + ':' + digest(bytes))
       const status = !old ? 'new' : old.fingerprint === fingerprint ? 'unchanged' : 'changed'
       report[status].push(label)
       if (status === 'unchanged') continue
       const id = old?.id ?? randomUUID()
       const revision = randomUUID()
-      const variants = dryRun ? null : await prepareImage(bytes, {
-        stage, year: data.year, id, revision, single,
-      })
+      const variants = await prepareImage(bytes, {
+        stage, year: data.year, id, revision, single, heic, dryRun,
+      }).catch(error => { throw new Error(label + ': ' + error.message) })
       // Replacing the legacy key keeps its insertion order.
       const replaced = [...byKey].map(([key, current]) => key === old?.key
         ? [photo.key, { id, key: photo.key, revision, fingerprint, variants }]
@@ -142,8 +186,8 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
       throw new Error('Order must list every retained photo key once: ' + person)
     }
     const after = order.map(key => byKey.get(key))
-    if (addition || JSON.stringify(after) !== JSON.stringify(before)) {
-      job.changes.push({ person, expected: targetDigest(target), after, addition, grantTo: addition ? entry.grantTo ?? [] : [] })
+    if (addition || edit || JSON.stringify(after) !== JSON.stringify(before)) {
+      job.changes.push({ person, expected: targetDigest(target), after, addition, edit, grantTo: addition ? entry.grantTo ?? [] : [] })
     }
   }
   if (!dryRun && !report.missing.length) {

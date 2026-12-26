@@ -123,13 +123,9 @@ Apply verifies files and installs revisions under `$DATA_DIR/photos/<year>/<id>/
 
 The roster retains its ordered `photos` URL array. Its matching `photoDetails` entries include the ID, role, order, full dimensions, `hasHiRes`, and the variant URLs. The bare URL is a medium alias. `/small`, `/medium`, `/original` and `/download` resolve the best available file on each authorized request. Download attaches the full copy. Preview and backup files stay private.
 
-### Future Fly transport
+### Private folder and Fly transport
 
-Once this server and publisher are deployed, prepare against a recent trusted private database snapshot of the target. On the Machine that owns the volume, create a private landing directory such as `/data/photo-inbox/<job-id>`. Use authenticated `fly ssh console --app "$app"` for remote commands and `fly ssh sftp shell --app "$app"` for file transfer. The SFTP shell supports `put LOCAL REMOTE` for individual files. [Fly SSH console](https://docs.fly.io/flyctl/cmd/fly_ssh_console) · [Fly SFTP example](https://community.fly.io/t/tutorial-on-ssh/10365/2)
-
-1. Create the landing directory with mode 700. Upload the stage's `job.json` to it.
-2. On the Machine run `DATA_DIR=/data node /app/2026/publish-photos.js needed --stage "$landing"`. Create the parent directories of the listed files with mode 700 and upload those files, preserving their paths relative to the local stage. Repeat `needed` after an interruption to list only missing or invalid landing files.
-3. On the Machine run `DATA_DIR=/data node /app/2026/publish-photos.js apply --stage "$landing"`. Retry with the same landing directory. Check the receipt and complete the allowed and denied viewer checks. Roll back on the Machine with `DATA_DIR=/data node /app/2026/publish-photos.js rollback --job "$job"`.
+Follow the [private folder guide](../docs/2026-curator.md) for the Obsidian template, HEIC handling, validation, incremental text updates and scripted Fly preparation and activation. The generated manifest goes to `prepare-photos.js` or `fly-photos.js prepare`. Avoid the full replacement importer for partial data.
 
 The transport above still needs a Fly rehearsal. Keep the reviewed stage and the previous revisions through verification. Measure prepared photos, SQLite, the inbox, staging directories and retained revisions before choosing a volume size. Unreferenced revisions and abandoned stage directories require separate cleanup.
 

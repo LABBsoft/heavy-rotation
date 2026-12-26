@@ -46,7 +46,7 @@ Show submissions visible only through individual grants in **Other Stars**. Hide
 
 ### Approved photo experience · planned
 
-Each submission has a profile portrait for the constellation and Top Ten. For existing imports use the first photo. The remaining photos form a separate, curator-ordered gallery. Hide empty galleries. Load small portraits and lazy gallery thumbnails, then use medium images beside rankings and in the photo viewer.
+Each submission has a profile portrait for the constellation and Top Ten. For existing imports use the first photo. The remaining photos form a separate, curator-ordered gallery. The [Obsidian importer](2026-curator.md) places the designated portrait first and sorts all remaining photos by filename. Hide empty galleries. Load small portraits and lazy gallery thumbnails, then use medium images beside rankings and in the photo viewer.
 
 Opening a gallery photo pauses the tour. Provide position, previous, next, download and close, plus arrow keys, swipe and Escape. Restore the gallery scroll position on close. Layout and styling remain open.
 
@@ -59,6 +59,8 @@ Follow the [approved size rules and acceptance checks](2026-photo-handoff.md) an
 Run one Node.js service with Fastify on Fly.io. Serve the Vite build and API from the same origin. Keep the public sky, fonts and interface assets in the build. Keep SQLite and private photos on a mounted Fly Volume, with independent backups and a tested restore procedure. Accept downtime during recovery for this small audience.
 
 Keep people, editions, groups, memberships, submissions, favourites, photos, invitations and sessions. Add individual grants keyed by viewer and submission. Scope invitations to an edition and sessions to an invitation. Preserve ranking and photo order. Render imported writing as plain text. The current demo shows five favourites while the invitation asks for ten. Display the submitted list without truncation.
+
+Each ranked favourite has a work title, a type and a credit where applicable. Use the artist for an album or song, the director for a film, and the author for a book. A favourite can also have its own optional plain-text note. The optional submission blurb is about the contributor's year. Extend the manifest, SQLite storage, viewer API and ranking display to carry the credit and note. Older manifests and entries may omit both fields.
 
 ### Request flow
 

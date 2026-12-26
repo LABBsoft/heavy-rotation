@@ -14,6 +14,7 @@
 !2026/database.js
 !2026/yearbook-api.js
 !2026/photo-storage.js
+!2026/fly-photos.js
 !2026/publish-photos.js
 !2026/curator.js
 !2026/auth.js

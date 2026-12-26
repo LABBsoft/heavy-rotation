@@ -141,7 +141,12 @@ ol{list-style:none;padding:0;margin:0;counter-reset:rank}
 li{display:flex;align-items:center;gap:10px;border-bottom:1px solid #fff2;padding:7px 0;counter-increment:rank;font:400 clamp(16px,1.45vw,28px)/1.25 Anton;letter-spacing:.02em}
 li:before,li span{font:500 10px 'IBM Plex Mono';color:var(--tint)}
 li:before{content:counter(rank,decimal-leading-zero)}
-li span{margin-left:auto;color:#fff9}
+li span{margin-left:auto;color:#fffc;max-width:28%}
+.profile li{align-items:baseline;overflow-wrap:anywhere}
+.profile li>div,.profile ol{min-width:0}
+.profile .credit,.profile .note{font:400 14px/1.45 system-ui;letter-spacing:0;white-space:pre-wrap;margin-top:3px}
+.profile .credit{color:var(--tint)}
+.profile .note{color:#eee9df}
 @media(max-width:760px){
  header{top:2vh}footer{bottom:2vh}
  #atlas{padding:13dvh 4vw;gap:3vh}

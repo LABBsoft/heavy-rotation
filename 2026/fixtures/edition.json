@@ -66,7 +66,9 @@
       "favourites": [
         {
           "title": "Paper Moons",
-          "type": "Album"
+          "type": "Album",
+          "credit": "The Lanterns",
+          "note": "I kept coming back to the quiet last track."
         },
         {
           "title": "The Long Hike",

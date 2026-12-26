@@ -16,8 +16,13 @@ export function readTarget(db, year, person) {
   const name = db.prepare('SELECT name FROM people WHERE year = ? AND id = ?').get(year, person)?.name ?? null
   const submission = db.prepare('SELECT position, blurb FROM submissions WHERE year = ? AND person_id = ?')
     .get(year, person) ?? null
-  const favourites = db.prepare('SELECT title, kind FROM favourites WHERE year = ? AND person_id = ? ORDER BY position')
+  const favourites = db.prepare('SELECT title, kind, credit, note FROM favourites WHERE year = ? AND person_id = ? ORDER BY position')
     .all(year, person)
+  // Preserve pre-migration job digests when the new fields are empty.
+  for (const item of favourites) {
+    if (!item.credit) delete item.credit
+    if (!item.note) delete item.note
+  }
   const version = db.prepare('SELECT version FROM photo_target_versions WHERE year = ? AND person_id = ?')
     .get(year, person)?.version ?? null
   return { photos, name, submission, favourites, version }
@@ -57,7 +62,7 @@ function setVersion(db, year, person, version) {
   `).run(year, person, version)
 }
 
-async function readJob(stage) {
+export async function readJob(stage) {
   const raw = await readFile(join(stage, 'job.json'))
   const job = JSON.parse(raw)
   if (!uuidPattern.test(job.id) || job.year !== 2026 || typeof job.edition !== 'boolean' ||
@@ -144,7 +149,11 @@ async function install(job, dataDir) {
 }
 
 function assertCurrent(db, job) {
-  if (job.edition !== Boolean(db.prepare('SELECT 1 FROM editions WHERE year = ?').get(job.year))) {
+  const edition = db.prepare('SELECT published, fixture FROM editions WHERE year = ?').get(job.year)
+  if (job.flyTarget && (edition?.fixture || job.flyTarget.published !== Boolean(edition?.published))) {
+    throw new Error('Fly publication state changed. Prepare a fresh job.')
+  }
+  if (job.edition !== Boolean(edition)) {
     throw new Error('Edition changed since preparation. Prepare a fresh job.')
   }
   for (const change of job.changes) {
@@ -152,6 +161,17 @@ function assertCurrent(db, job) {
       throw new Error('Submission or photo inventory changed for ' + change.person + '. Prepare a fresh job.')
     }
   }
+}
+
+function writeSubmission(db, year, person, { blurb, favourites }) {
+  db.prepare('UPDATE submissions SET blurb = ? WHERE year = ? AND person_id = ?').run(blurb, year, person)
+  db.prepare('DELETE FROM favourites WHERE year = ? AND person_id = ?').run(year, person)
+  const insert = db.prepare(`
+    INSERT INTO favourites (year, person_id, position, title, kind, credit, note)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `)
+  favourites.forEach(({ title, type, credit = '', note = '' }, position) =>
+    insert.run(year, person, position, title, type, credit, note))
 }
 
 function commitJob(db, job) {
@@ -166,15 +186,15 @@ function commitJob(db, job) {
       const target = readTarget(db, year, person)
       return { person, ...target, legacy: legacyCopies(db, target.photos), grantTo }
     })
-    for (const { person, addition } of job.changes) {
+    for (const { person, addition, edit } of job.changes) {
+      if (edit) writeSubmission(db, year, person, edit)
       if (!addition) continue
       db.prepare('INSERT INTO people VALUES (?, ?, ?) ON CONFLICT DO NOTHING').run(year, person, addition.name)
       db.prepare(`
         INSERT INTO submissions
         SELECT ?, ?, COALESCE(MAX(position) + 1, 0), ? FROM submissions WHERE year = ?
       `).run(year, person, addition.blurb, year)
-      const favourite = db.prepare('INSERT INTO favourites VALUES (?, ?, ?, ?, ?)')
-      addition.favourites.forEach(({ title, type }, position) => favourite.run(year, person, position, title, type))
+      writeSubmission(db, year, person, addition)
     }
     for (const [index, { person, after, grantTo }] of job.changes.entries()) {
       const grant = db.prepare('INSERT INTO grants VALUES (?, ?, ?)')
@@ -192,8 +212,9 @@ function commitJob(db, job) {
   }
 }
 
-export async function applyPhotos({ stage, dataDir, neededOnly = false }) {
+export async function applyPhotos({ stage, dataDir, neededOnly = false, expectedDigest }) {
   const job = await readJob(stage)
+  if (expectedDigest && job.digest !== expectedDigest) throw new Error('Unexpected job checksum')
   const db = openDatabase(dataDir)
   try {
     const recorded = receipt(db, job)
@@ -254,6 +275,10 @@ export async function rollbackPhotos({ dataDir, id }) {
         throw new Error('Cannot roll back later submission or photo changes for ' + person)
       }
       if (before.submission) {
+        writeSubmission(db, year, person, {
+          blurb: before.submission.blurb,
+          favourites: before.favourites.map(item => ({ ...item, type: item.kind })),
+        })
         replacePhotos(db, year, person, before.photos, before.legacy)
       } else {
         const viewers = db.prepare('SELECT viewer_id FROM grants WHERE year = ? AND person_id = ?').all(year, person)

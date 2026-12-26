@@ -1,0 +1,32 @@
+---
+year: 2026
+person_id: ""
+display_name: ""
+---
+
+%% Save as 2026/person-01.md, replacing person-01 with the stable lowercase roster ID. Put the photos directly in 2026/photos/person-01/. %%
+
+## Top 10
+
+%% Mix albums, films, books, and other picks in one ranking. Enter the artist for an album or song, the director for a film, or the author for a book. Separate multiple names with commas. Use Note for an optional comment about that pick. %%
+
+| Rank | Work title | Type | Artist / director / author | Note |
+| ---: | --- | --- | --- | --- |
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+| 4 | | | | |
+| 5 | | | | |
+| 6 | | | | |
+| 7 | | | | |
+| 8 | | | | |
+| 9 | | | | |
+| 10 | | | | |
+
+## Blurb
+
+%% Optional plain text about the year. Leave blank lines between paragraphs. %%
+
+## Profile photo
+
+%% Add one embed, for example ![[2026/photos/person-01/portrait.jpg]]. Every other photo in the folder appears in filename order. Use 01-, 02-, etc. for custom order. %%

@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { constants } from 'node:fs'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+import sharp from 'sharp'
+import { openDatabase } from './database.js'
+import { remote, runFly } from './fly-photos.js'
+import { importEdition } from './import.js'
+import { convert, parseNote } from './obsidian.js'
+import { rollbackPhotos } from './publish-photos.js'
+import { createServer } from './server.js'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const note = `---
+year: 2026
+person_id: empty
+display_name: "Una Reed"
+---
+## Top 10
+%% instructions %%
+| Rank | Work title | Type | Artist / director / author | Note |
+| ---: | --- | --- | --- | --- |
+${Array.from({ length: 10 }, (_, i) => '| ' + (10 - i) + ' | Star \\| ' + i + ' | Film | A. Moon | <b>Great</b> |').join('\n')}
+
+## Blurb
+First.
+
+Second.
+## Profile photo
+![[2026/photos/empty/z.heic]]
+## Gallery
+![[ignore me.jpg]]`
+
+test('rejects malformed metadata, duplicate sections, bad ranks and ambiguous portraits', () => {
+  for (const [from, to] of [
+    ['2026', '2027'], ['empty', 'other'], ['year:', 'year: 2026\nyear:'],
+    ['Una Reed', ' '], ['## Blurb', '## Blurb\n## Blurb'], ['| Note', '| Unknown'],
+    ['| 10 |', '| 1 |'], ['| 10 |', '| 0 |'], ['Film', ''], ['z.heic]]', 'z.heic]]\n![[x]]'],
+  ]) assert.throws(() => parseNote(note.replace(from, to), 'empty'))
+  assert.throws(() => parseNote(note, '../empty'))
+})
+
+test('private folder through simulated Fly SFTP, interrupted retry, authorized roster, edits and rollback', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'curator test '))
+  const dataDir = join(root, 'data')
+  const year = join(root, '2026')
+  const folder = join(year, 'photos', 'empty')
+  const file = join(year, 'empty.md')
+  const manifest = join(year, 'inventory.json')
+  let db, app
+  t.after(async () => {
+    db?.close()
+    await app?.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  await mkdir(folder, { recursive: true })
+  await copyFile(join(here, 'fixtures/synthetic.heic'), join(folder, 'z.heic'))
+  for (const name of ['b.jpg', 'a.JPG']) {
+    await sharp({ create: { width: 60, height: 48, channels: 3, background: 'red' } }).jpeg().toFile(join(folder, name))
+  }
+  for (const path of ['../empty/z.heic', 'photos/other/z.heic', 'missing.jpg']) {
+    await writeFile(file, note.replace('2026/photos/empty/z.heic', path))
+    await assert.rejects(convert(year), /Profile/)
+  }
+  await mkdir(join(year, 'photos', 'someone'))
+  await writeFile(join(year, 'photos', 'someone', 'z.heic'), 'other')
+  await writeFile(file, note.replace('2026/photos/empty/', ''))
+  await assert.rejects(convert(year), /Ambiguous portrait/)
+  await writeFile(file, note.replaceAll('\n', '\r\n'))
+  function cli(script, ...args) {
+    return execFileSync(process.execPath, [join(here, script), ...args], {
+      encoding: 'utf8', env: { ...process.env, DATA_DIR: dataDir },
+    })
+  }
+  cli('obsidian.js', '--folder', year, '--dry-run')
+  assert.deepEqual((await readdir(year)).sort(), ['empty.md', 'photos'])
+  cli('obsidian.js', '--folder', year, '--output', 'inventory.json')
+  const record = JSON.parse(await readFile(manifest)).contributors[0]
+  assert.deepEqual(record.photos.map(photo => photo.source), ['z.heic', 'a.JPG', 'b.jpg'].map(name => 'photos/empty/' + name))
+  await importEdition(join(here, 'fixtures/edition.json'), dataDir)
+  db = openDatabase(dataDir)
+  db.exec('ALTER TABLE favourites DROP COLUMN credit; ALTER TABLE favourites DROP COLUMN note')
+  db.close()
+  db = openDatabase(dataDir)
+  assert.deepEqual({ ...db.prepare('SELECT title, credit, note FROM favourites WHERE position = 9').get() },
+    { title: 'The Tenth Track', credit: '', note: '' })
+  app = await createServer({ dataDir })
+  const link = cli('invite.js', 'issue', 'dad', 'http://127.0.0.1')
+  const login = await app.inject({ method: 'POST', url: '/api/auth/invite',
+    payload: { token: new URL(link).hash.slice('#invite='.length) } })
+  const headers = { cookie: login.headers['set-cookie'].split(';')[0] }
+  const roster = async () => (await app.inject({ url: '/api/2026/groups/other-stars', headers })).json()
+  const original = await roster()
+  let transfers = 0
+  async function simulated(args) {
+    assert.deepEqual(args.slice(args.indexOf('--app'), args.indexOf('--app') + 4), ['--app', 'example', '--machine', 'abc123'])
+    if (args[1] === 'console') {
+      return 'HR:' + JSON.stringify(await remote(dataDir, args.at(-1).split(' ').slice(3)))
+    }
+    assert.deepEqual(args.slice(0, 3), ['ssh', 'sftp', 'put'])
+    const dest = join(dataDir, args.at(-1).slice('/data/'.length))
+    if (args.at(-1).includes('/photos/') && ++transfers === 2) {
+      await writeFile(dest, 'partial')
+      throw new Error('interrupted')
+    }
+    await copyFile(args.at(-2), dest, constants.COPYFILE_EXCL)
+  }
+  const fly = (action, stage) => runFly([action, '--stage', join(root, stage), '--app', 'example', '--machine', 'abc123',
+    ...(action === 'prepare' ? ['--manifest', manifest] : [])], simulated)
+  assert.equal((await fly('prepare', 'one')).new.length, 3)
+  db.exec('UPDATE editions SET published = 0')
+  await assert.rejects(fly('apply', 'one'), /publication state changed/)
+  db.exec('UPDATE editions SET published = 1')
+  await assert.rejects(fly('apply', 'one'), /interrupted/)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM submissions').get().n, 4)
+  assert.equal((await fly('apply', 'one')).status, 'applied')
+  assert.equal((await fly('apply', 'one')).status, 'already applied')
+  assert.equal(transfers, 4)
+  assert.deepEqual(await roster(), original)
+  db.exec("INSERT INTO grants VALUES (2026, 'dad', 'empty')")
+  const added = (await roster())[2]
+  assert.equal(added.blurb, 'First.\n\nSecond.')
+  assert.deepEqual(added.favourites[0], ['Star | 9', 'Film', 'A. Moon', '<b>Great</b>'])
+  assert.equal(added.photoDetails[0].width, 64)
+  assert.equal((await app.inject({ url: added.photos[0], headers })).headers['content-type'], 'image/jpeg')
+  assert.deepEqual((await fly('prepare', 'same')).affected, [])
+  record.submission.favourites[0].note = 'Edited'
+  await writeFile(manifest, JSON.stringify({ year: 2026, contributors: [record] }))
+  const edit = await fly('prepare', 'edit')
+  assert.equal((await fly('apply', 'edit')).transferred, 0)
+  assert.equal((await roster())[2].favourites[0][3], 'Edited')
+  assert.equal(await rollbackPhotos({ dataDir, id: edit.job }), 'rolled back')
+  assert.deepEqual((await roster())[2], added)
+  record.order.pop()
+  record.photos.pop()
+  await writeFile(manifest, JSON.stringify({ year: 2026, contributors: [record] }))
+  await assert.rejects(fly('prepare', 'partial'), /every retained photo/)
+})

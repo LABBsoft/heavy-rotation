@@ -218,11 +218,20 @@ function card(person) {
   article.querySelector('h3').textContent = person.name
   article.querySelector('p').textContent = person.blurb
   const ranking = article.querySelector('ol')
-  for (const [title, type] of person.favourites) {
+  for (const [title, type, credit, note] of person.favourites) {
     const item = document.createElement('li')
     const kind = document.createElement('span')
     kind.textContent = type
-    item.append(title, kind)
+    const details = document.createElement('div')
+    details.textContent = title
+    for (const [name, text] of [['credit', credit], ['note', note]]) {
+      if (!text) continue
+      const line = document.createElement('div')
+      line.className = name
+      line.textContent = text
+      details.append(line)
+    }
+    item.append(details, kind)
     ranking.append(item)
   }
   article.querySelector('.label').hidden = ranking.hidden = !person.favourites.length

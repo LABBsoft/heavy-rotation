@@ -1,6 +1,6 @@
 # Photo publication plan
 
-The [viewer spec](2026-viewer.md) and [photo handoff](2026-photo-handoff.md) define the agreed experience and size thresholds. The preparation and publication commands below run locally. See the [curator instructions](../2026/README.md) for manifest examples. Remote transfer and final volume sizing remain launch tasks.
+The [viewer spec](2026-viewer.md) and [photo handoff](2026-photo-handoff.md) define the agreed experience and size thresholds. The preparation and publication commands below run locally. See the [curator instructions](../2026/README.md) for manifest examples. The [private folder workflow](2026-curator.md) covers scripted Fly transfer. A live rehearsal and final volume sizing remain launch tasks.
 
 ## Storage and access
 
@@ -27,7 +27,7 @@ Run the standalone preparation script from the 2026 directory with `DATA_DIR` po
 
 1. Compare stable curator keys, source fingerprints and processing settings to the last published inventory. Report new, changed, unchanged and missing items. Require explicit deletions. Missing entries in partial manifests never remove anything.
 2. Use Sharp to validate, orient and strip sensitive metadata including GPS. Preserve full pixel dimensions after orientation. Generate WebP derivatives only when the longest edge exceeds 480 or 1600 pixels respectively. Never enlarge or duplicate sizes. Record checksums, dimensions and bytes. Reuse unchanged outputs.
-3. Locally, apply copies missing files into a private staging directory, verifies checksums and installs revision directories before committing references. The proposed remote transport is authenticated Fly SFTP. The CLI operates on local paths and does not itself contact Fly.
+3. Locally, apply copies missing files into a private staging directory, verifies checksums and installs revision directories before committing references. The separate `fly-photos.js` CLI uses authenticated Fly SFTP for missing files and SSH for the same verified activation on the Machine.
 4. Verify the inventory version still matches the reviewed job. In one SQLite transaction update affected rows and record the job ID and prior references. Only explicit audience changes may alter permissions. Photo-only changes preserve grants, memberships, invitations and unrelated ordering. No app deployment is required.
 5. Verify allowed and denied viewers and old URLs. A retry skips committed jobs and verified files. Rollback restores affected references without undoing subsequent edits or revocations. Retain prior files until verified and clean up unreferenced revisions separately.
 
