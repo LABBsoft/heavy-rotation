@@ -25,13 +25,15 @@ D:\Private\Vault\2026\
 
 ```powershell
 npm ci
-$year = 'D:\Private\Vault\2026'
-$manifest = Join-Path $year 'edition-001.json'
-node obsidian.js --folder $year --dry-run
-node obsidian.js --folder $year --output edition-001.json
+$folder = 'D:\Private\Vault'
+node obsidian.js --folder $folder --dry-run
+node obsidian.js --folder $folder --output edition-001.json
+$manifest = Join-Path $folder '2026\edition-001.json'
 ```
 
-Dry run parses and decodes against an empty inventory without writing a manifest, stage or database. Output creates a new file in the year folder and never overwrites one. Inspect it privately. Conversion alone checks structure and paths. Preparation checks image contents. Stop on any failed command.
+Pass the external parent directory as `--folder`. The CLI uses its immediate `2026` child and ignores unrelated vault notes. You can also point directly to `2026` or to a separately named directory containing the contributor Markdown files and `photos` directly. In either direct layout, use `$manifest = Join-Path $folder 'edition-001.json'`. The output command prints the full manifest path. No recursive search or copying into the repository is needed.
+
+Dry run parses and decodes against an empty inventory without writing a manifest, stage or database. Output creates a new file beside the contributor notes and never overwrites one. Inspect it privately. Conversion alone checks structure and paths. Preparation checks image contents. Stop on any failed command.
 
 ```powershell
 $env:DATA_DIR = 'D:\Private\rehearsal'

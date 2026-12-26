@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { constants } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +10,7 @@ import sharp from 'sharp'
 import { openDatabase } from './database.js'
 import { remote, runFly } from './fly-photos.js'
 import { importEdition } from './import.js'
-import { convert, parseNote } from './obsidian.js'
+import { convert, parseNote, submissionFolder } from './obsidian.js'
 import { rollbackPhotos } from './publish-photos.js'
 import { createServer } from './server.js'
 
@@ -42,6 +42,15 @@ test('rejects malformed metadata, duplicate sections, bad ranks and ambiguous po
     ['| 10 |', '| 1 |'], ['| 10 |', '| 0 |'], ['Film', ''], ['z.heic]]', 'z.heic]]\n![[x]]'],
   ]) assert.throws(() => parseNote(note.replace(from, to), 'empty'))
   assert.throws(() => parseNote(note, '../empty'))
+})
+
+test('accepts a separately named submission directory and rejects missing or in-repo data', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'Submission Data '))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await assert.rejects(submissionFolder(root), /folder containing 2026/)
+  await mkdir(join(root, 'photos'))
+  assert.equal(await submissionFolder(root), await realpath(root))
+  await assert.rejects(submissionFolder(join(here, '..')), /outside the repository/)
 })
 
 test('private folder through simulated Fly SFTP, interrupted retry, authorized roster, edits and rollback', async t => {
@@ -76,9 +85,12 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
       encoding: 'utf8', env: { ...process.env, DATA_DIR: dataDir },
     })
   }
-  cli('obsidian.js', '--folder', year, '--dry-run')
+  await writeFile(join(root, 'unrelated.md'), 'Ignore this vault note')
+  cli('obsidian.js', '--folder', root, '--dry-run')
   assert.deepEqual((await readdir(year)).sort(), ['empty.md', 'photos'])
-  cli('obsidian.js', '--folder', year, '--output', 'inventory.json')
+  cli('obsidian.js', '--folder', root, '--output', 'inventory.json')
+  cli('obsidian.js', '--folder', year, '--output', 'direct.json')
+  assert.deepEqual(await readFile(manifest), await readFile(join(year, 'direct.json')))
   const record = JSON.parse(await readFile(manifest)).contributors[0]
   assert.deepEqual(record.photos.map(photo => photo.source), ['z.heic', 'a.JPG', 'b.jpg'].map(name => 'photos/empty/' + name))
   await importEdition(join(here, 'fixtures/edition.json'), dataDir)

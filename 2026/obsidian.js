@@ -121,25 +121,40 @@ export async function convert(root) {
   return { year: 2026, contributors }
 }
 
+export async function submissionFolder(folder) {
+  const parent = await realpath(folder)
+  const entries = await readdir(parent)
+  // Prefer the edition over unrelated notes and attachments in the vault root.
+  let root = parent
+  if (basename(parent) !== '2026' && entries.includes('2026')) {
+    const year = join(parent, '2026')
+    await checkPath(year, true)
+    root = await realpath(year)
+  } else if (!entries.includes('photos')) {
+    throw new Error('Choose the folder containing 2026 or the folder containing contributor notes and photos/')
+  }
+  const inside = relative(await realpath(fileURLToPath(new URL('../', import.meta.url))), root)
+  if (!isAbsolute(inside) && !inside.startsWith('..' + sep)) {
+    throw new Error('Choose a private submissions folder outside the repository')
+  }
+  return root
+}
+
 if (import.meta.main) {
   try {
     const { values: { folder, output, 'dry-run': dryRun } } = parseArgs({ options: {
       folder: { type: 'string' }, output: { type: 'string' }, 'dry-run': { type: 'boolean' },
     } })
     if (!folder || Boolean(output) === Boolean(dryRun) || (output && !/^[\w-]+\.json$/.test(output))) {
-      throw new Error('Usage: node obsidian.js --folder PATH/2026 (--dry-run | --output NAME.json)')
+      throw new Error('Usage: node obsidian.js --folder DIRECTORY (--dry-run | --output NAME.json)')
     }
-    const root = await realpath(folder)
-    const inside = relative(await realpath(fileURLToPath(new URL('../', import.meta.url))), root)
-    if (basename(root) !== '2026' || (!isAbsolute(inside) && !inside.startsWith('..' + sep))) {
-      throw new Error('Choose an external private 2026 folder')
-    }
+    const root = await submissionFolder(folder)
     const data = await convert(root)
     if (dryRun) {
       console.log(await preparePhotos({ data, root, dryRun, inventory: { edition: false, targets: [] } }))
     } else {
       await writeFile(join(root, output), JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
-      console.log('Wrote ' + output + ' for ' + data.contributors.length + ' contributors')
+      console.log('Wrote ' + join(root, output) + ' for ' + data.contributors.length + ' contributors')
     }
   } catch (error) {
     console.error(error.message)
