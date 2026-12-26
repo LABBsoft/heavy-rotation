@@ -22,12 +22,14 @@ function ranking(text) {
   }
   const picks = []
   for (const [rank, title, type, credit, note] of rows) {
+    if (!title && !type && !credit && !note) continue
     if (!/^(?:[1-9]|10)$/.test(rank) || picks[rank - 1] || !title || !type) {
       throw new Error('Expected unique ranks 1 through 10 with work title and type')
     }
     picks[rank - 1] = { title, type, credit, note }
   }
-  if (rows.length !== 10) throw new Error('Expected exactly ten picks')
+  if (!picks.length) throw new Error('Enter at least one pick in Top 10')
+  if (picks.includes(undefined)) throw new Error('Number submitted picks from 1 without gaps')
   return picks
 }
 

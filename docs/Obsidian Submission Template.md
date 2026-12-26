@@ -8,7 +8,7 @@ display_name: ""
 
 ## Top 10
 
-%% Mix albums, films, books, and other picks in one ranking. Enter the artist for an album or song, the director for a film, or the author for a book. Separate multiple names with commas. Use Note for an optional comment about that pick. %%
+%% Submit one to ten picks starting at rank 1. Leave unused rows blank or delete them. Mix albums, films, books, and other picks in one ranking. Enter the artist for an album or song, the director for a film, or the author for a book. Separate multiple names with commas. Use Note for an optional comment about that pick. %%
 
 | Rank | Work title | Type | Artist / director / author | Note |
 | ---: | --- | --- | --- | --- |

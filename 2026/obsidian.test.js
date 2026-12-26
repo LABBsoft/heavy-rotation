@@ -35,6 +35,19 @@ Second.
 ## Gallery
 ![[ignore me.jpg]]`
 
+test('accepts one to ten picks with omitted or blank template rows', () => {
+  const picks = rows => parseNote(note.replace(/^\| 10 \|[\s\S]*?(?=\n\n## Blurb)/m, rows), 'empty').submission.favourites
+  const first = '| 1 | Dawn | Film | | |'
+  const second = '| 2 | Dusk | Album | | |'
+  assert.equal(picks(first).length, 1)
+  const blank = Array.from({ length: 8 }, (_, i) => '| ' + (i + 3) + ' | | | | |')
+  assert.deepEqual(picks([second, first, ...blank].join('\n')).map(p => p.title), ['Dawn', 'Dusk'])
+  assert.throws(() => picks(blank.join('\n')), /at least one/)
+  assert.throws(() => picks(second), /without gaps/)
+  assert.throws(() => picks(first + '\n| 2 | | | | unfinished |'), /title and type/)
+  assert.throws(() => picks(first + '\n| 11 | Extra | Film | | |'), /unique ranks/)
+})
+
 test('rejects malformed metadata, duplicate sections, bad ranks and ambiguous portraits', () => {
   for (const [from, to] of [
     ['2026', '2027'], ['empty', 'other'], ['year:', 'year: 2026\nyear:'],
@@ -83,7 +96,7 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   await writeFile(join(year, 'photos', 'someone', 'z.heic'), 'other')
   await writeFile(file, note.replace('2026/photos/empty/', ''))
   assert.equal((await convert(year)).contributors[0].photos[0].source, 'photos/empty/z.heic')
-  const plain = note.replace('![[2026/photos/empty/z.heic]]', 'z.heic')
+  const plain = note.replace(/^\| (?:[4-9]|10) \|.*\n/gm, '').replace('![[2026/photos/empty/z.heic]]', 'z.heic')
   for (const invalid of ['../someone/z.heic', 'z.heic\nb.jpg', '']) {
     await writeFile(file, plain.replace('z.heic', invalid))
     await assert.rejects(convert(year), /Profile/)
@@ -147,6 +160,7 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   db.exec("INSERT INTO grants VALUES (2026, 'dad', 'empty')")
   const added = (await roster())[2]
   assert.equal(added.blurb, 'First.\n\nSecond.')
+  assert.equal(added.favourites.length, 3)
   assert.deepEqual(added.favourites[0], ['Star | 9', 'Film', 'A. Moon', '<b>Great</b>'])
   assert.equal(added.photoDetails[0].width, 64)
   assert.equal((await app.inject({ url: added.photos[0], headers })).headers['content-type'], 'image/jpeg')
