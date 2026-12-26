@@ -22,7 +22,11 @@ async function decodeHeic(bytes) {
 }
 
 async function prepareImage(bytes, { stage, year, id, revision, single, heic, dryRun }) {
-  if (heic) bytes = await decodeHeic(bytes)
+  if (!bytes.length) throw new Error('Empty photo file. Check the local copy and sync status.')
+  // Some exports keep the HEIC suffix after converting to JPEG, PNG or WebP.
+  // HEIF containers have a file type box. Let Sharp sniff other image bytes.
+  const useHeic = heic && bytes.toString('latin1', 4, 8) === 'ftyp'
+  if (useHeic) bytes = await decodeHeic(bytes)
   const image = sharp(bytes, { failOn: 'warning', limitInputPixels: 80_000_000 })
   const source = await image.metadata()
   if (!Object.hasOwn(photoFormats, source.format) || (source.pages ?? 1) > 1) {
@@ -44,7 +48,7 @@ async function prepareImage(bytes, { stage, year, id, revision, single, heic, dr
     return Math.max(info.width, info.height)
   }
   const oriented = image.autoOrient()
-  const edge = await write('original', oriented.clone(), heic ? 'jpeg' : source.format)
+  const edge = await write('original', oriented.clone(), useHeic ? 'jpeg' : source.format)
   if (single) variants.original.single = true
   else {
     for (const [size, limit] of [['small', 480], ['medium', 1600]]) {
@@ -175,7 +179,10 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
       const revision = randomUUID()
       const variants = await prepareImage(bytes, {
         stage, year: data.year, id, revision, single, heic, dryRun,
-      }).catch(error => { throw new Error(label + ': ' + error.message) })
+      }).catch(error => {
+        const hint = heic ? ' Check that the file opens locally and is a supported still image.' : ''
+        throw new Error(resolve(root, photo.source) + ' (' + bytes.length + ' bytes): ' + error.message + hint)
+      })
       // Replacing the legacy key keeps its insertion order.
       const replaced = [...byKey].map(([key, current]) => key === old?.key
         ? [photo.key, { id, key: photo.key, revision, fingerprint, variants }]

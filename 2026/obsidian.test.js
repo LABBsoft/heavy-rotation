@@ -70,6 +70,26 @@ test('accepts a separately named submission directory and rejects missing or in-
   await assert.rejects(submissionFolder(join(here, '..')), /outside the repository/)
 })
 
+test('HEIC errors identify the actual file and mislabeled still images decode by content', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'curator images '))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const folder = join(root, 'photos', 'empty')
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(root, 'empty.md'), note)
+  const portrait = join(folder, 'z.heic')
+  const dryRun = () => execFileSync(process.execPath,
+    [join(here, 'obsidian.js'), '--folder', root, '--dry-run'], { stdio: 'pipe' })
+  await writeFile(portrait, 'invalid')
+  assert.throws(dryRun, error => /photos[\\/]empty[\\/]z\.heic \(7 bytes\)/.test(error.stderr.toString()))
+  for (const format of ['jpeg', 'png', 'webp']) {
+    const bytes = await sharp({ create: { width: 20, height: 20, channels: 3, background: 'blue' } })
+      .toFormat(format).toBuffer()
+    await writeFile(portrait, bytes)
+    dryRun()
+    assert.deepEqual(await readFile(portrait), bytes)
+  }
+})
+
 test('private folder through simulated Fly SFTP, interrupted retry, authorized roster, edits and rollback', async t => {
   const root = await mkdtemp(join(tmpdir(), 'curator test '))
   const dataDir = join(root, 'data')
