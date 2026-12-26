@@ -1,0 +1,138 @@
+{
+  "year": 2026,
+  "published": true,
+  "people": [
+    {
+      "id": "alex",
+      "name": "Alex Vale"
+    },
+    {
+      "id": "sam",
+      "name": "Sam Brook"
+    },
+    {
+      "id": "priya",
+      "name": "Priya Moss"
+    },
+    {
+      "id": "dad",
+      "name": "Dad"
+    },
+    {
+      "id": "empty",
+      "name": "Una Reed"
+    }
+  ],
+  "groups": [
+    {
+      "id": "trail",
+      "name": "Trail Club",
+      "seed": 37,
+      "tint": "#ffdaa0",
+      "members": [
+        "alex",
+        "sam"
+      ]
+    },
+    {
+      "id": "radio",
+      "name": "Radio Club",
+      "seed": 73,
+      "tint": "#c0e3ff",
+      "members": [
+        "sam",
+        "priya"
+      ]
+    }
+  ],
+  "grants": [
+    {
+      "viewer": "dad",
+      "contributor": "alex"
+    },
+    {
+      "viewer": "dad",
+      "contributor": "sam"
+    },
+    {
+      "viewer": "alex",
+      "contributor": "sam"
+    }
+  ],
+  "submissions": [
+    {
+      "person": "alex",
+      "blurb": "I tracked the moon from my porch.\nMy notes include the literal text <h2>Moon log</h2>.",
+      "favourites": [
+        {
+          "title": "Paper Moons",
+          "type": "Album"
+        },
+        {
+          "title": "The Long Hike",
+          "type": "Film"
+        },
+        {
+          "title": "Weather Station",
+          "type": "Book"
+        },
+        {
+          "title": "First Snow",
+          "type": "Game"
+        },
+        {
+          "title": "Glass Garden",
+          "type": "Album"
+        },
+        {
+          "title": "Night Bus",
+          "type": "Film"
+        },
+        {
+          "title": "Cloud Atlas",
+          "type": "Book"
+        },
+        {
+          "title": "Radio Hour",
+          "type": "Game"
+        },
+        {
+          "title": "Soft Landings",
+          "type": "Album"
+        },
+        {
+          "title": "The Tenth Track",
+          "type": "Film"
+        }
+      ],
+      "photos": [
+        "alex.png",
+        "alex-night.png"
+      ]
+    },
+    {
+      "person": "sam",
+      "blurb": "The garden finally grew tomatoes.",
+      "favourites": [],
+      "photos": [
+        "sam.png"
+      ]
+    },
+    {
+      "person": "priya",
+      "blurb": "I joined the neighbourhood radio club.",
+      "favourites": [],
+      "photos": [
+        "priya.png"
+      ]
+    },
+    {
+      "person": "dad",
+      "blurb": "I finally finished my model train layout.",
+      "favourites": [],
+      "photos": [
+        "dad.png"
+      ]
+    }
+  ]
+}
