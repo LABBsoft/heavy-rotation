@@ -50,6 +50,10 @@ test('accepts a separately named submission directory and rejects missing or in-
   await assert.rejects(submissionFolder(root), /folder containing 2026/)
   await mkdir(join(root, 'photos'))
   assert.equal(await submissionFolder(root), await realpath(root))
+  await writeFile(join(root, '~~obsidian submission template.md'), 'Template')
+  await assert.rejects(convert(root), /No contributor notes/)
+  await writeFile(join(root, 'broken.md'), 'Incomplete submission')
+  await assert.rejects(convert(root), /broken\.md/)
   await assert.rejects(submissionFolder(join(here, '..')), /outside the repository/)
 })
 
@@ -85,9 +89,11 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
       encoding: 'utf8', env: { ...process.env, DATA_DIR: dataDir },
     })
   }
+  const template = '~~ Obsidian Submission Template.md'
+  await writeFile(join(year, template), 'Unfilled template')
   await writeFile(join(root, 'unrelated.md'), 'Ignore this vault note')
   cli('obsidian.js', '--folder', root, '--dry-run')
-  assert.deepEqual((await readdir(year)).sort(), ['empty.md', 'photos'])
+  assert.deepEqual((await readdir(year)).sort(), ['empty.md', 'photos', template])
   cli('obsidian.js', '--folder', root, '--output', 'inventory.json')
   cli('obsidian.js', '--folder', year, '--output', 'direct.json')
   assert.deepEqual(await readFile(manifest), await readFile(join(year, 'direct.json')))
