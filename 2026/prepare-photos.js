@@ -53,7 +53,8 @@ function validateContributor(entry) {
   }
   if (entry.submission && (!isText(entry.submission.name) || !isText(entry.submission.blurb) ||
       !Array.isArray(entry.submission.favourites) ||
-      !entry.submission.favourites.every(item => isText(item.title) && isText(item.type)))) {
+      !entry.submission.favourites.every(item => isText(item.title) && isText(item.category ?? item.type) &&
+        isText(item.artist ?? '') && isText(item.note ?? '')))) {
     throw new Error('Invalid new submission')
   }
 }

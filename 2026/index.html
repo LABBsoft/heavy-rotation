@@ -24,7 +24,6 @@
         HR <i>/</i> 2026
       </div>
       <nav><button id="logout" hidden>Sign out</button>
-        <button id="sound" aria-pressed="false"><span class="wave"><b></b><b></b><b></b><b></b><b></b></span><span>Sound off</span></button>
         <span class="divider"></span>
         <button id="expand" aria-label="Enter fullscreen">
           <svg viewBox="0 0 24 24"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg>
@@ -40,27 +39,40 @@
       </form>
       <p id="entry-status" role="status"></p>
     </section>
-    <div id="atlas" hidden>
-      <div class="label">Your constellations</div>
-      <div id="groups"></div>
-      <p id="atlas-status" role="status"></p>
-    </div>
     <div id="constellation" hidden>
-      <div class="group-title">
-        <h2 id="group"></h2>
-        <span class="label" id="size"></span>
+      <div class="sky-title">
+        <div><h2>Your sky</h2><span id="size"></span></div>
+        <button id="gallery-open">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="1.6"/><path d="m3 18 5-5 3 3 5-6 6 7"/></svg>
+          Gallery
+        </button>
       </div>
+      <p id="sky-status" role="status"></p>
       <div id="field"><div id="map"></div></div>
+    </div>
+    <div id="gallery" hidden>
+      <div class="toolbar">
+        <button id="gallery-back">← Constellation</button>
+        <span id="photo-count"></span>
+      </div>
+      <div id="tiles" role="region" aria-label="Shared photos"></div>
+    </div>
+    <div id="lightbox" hidden>
+      <div class="toolbar">
+        <button id="photos-back">← Gallery</button>
+        <span id="photo-position"></span>
+      </div>
+      <div id="slides" tabindex="0" role="region" aria-label="Full size photos"></div>
+      <div id="photo-nav">
+        <button id="previous-photo" aria-label="Previous photo">←</button>
+        <span id="photo-name" aria-live="polite"></span>
+        <button id="next-photo" aria-label="Next photo">→</button>
+      </div>
     </div>
     <div id="reader" hidden>
       <div class="toolbar">
-        <button id="return">← Back to constellation</button>
-        <span id="count"></span>
-        <div class="controls">
-          <button class="circle" id="prev" aria-label="Previous friend">↑</button>
-          <button id="tour"></button>
-          <button class="circle" id="next" aria-label="Next friend">↓</button>
-        </div>
+        <button id="return">← Constellation</button>
+        <span class="progress"><span id="count"></span></span>
       </div>
       <div id="feed" tabindex="0" aria-label="Friend profiles" role="region">
         <div id="locator" role="group" aria-label="Jump to a friend">
@@ -70,7 +82,6 @@
       </div>
     </div>
     <footer>
-      <button class="hint" id="back" hidden>← My sky</button>
       <span class="hint"><svg viewBox="0 0 32 24"><path d="M1 12H31 M6 7L1 12L6 17 M26 7L31 12L26 17"/><circle cx="16" cy="12" r="4" fill="#111"/></svg>Drag to explore</span>
       <button id="reset" class="hint" hidden><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset view</button>
       <button id="info" aria-label="View photograph credits"><span aria-live="polite"><span id="name">Orion Nebula</span><small>Roman / WFI</small></span><span class="info">i</span></button>

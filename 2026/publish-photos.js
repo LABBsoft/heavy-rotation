@@ -16,8 +16,9 @@ export function readTarget(db, year, person) {
   const name = db.prepare('SELECT name FROM people WHERE year = ? AND id = ?').get(year, person)?.name ?? null
   const submission = db.prepare('SELECT position, blurb FROM submissions WHERE year = ? AND person_id = ?')
     .get(year, person) ?? null
-  const favourites = db.prepare('SELECT title, kind FROM favourites WHERE year = ? AND person_id = ? ORDER BY position')
+  const favourites = db.prepare('SELECT title, kind, artist, note FROM favourites WHERE year = ? AND person_id = ? ORDER BY position')
     .all(year, person)
+    .map(row => row.artist || row.note ? row : { title: row.title, kind: row.kind })
   const version = db.prepare('SELECT version FROM photo_target_versions WHERE year = ? AND person_id = ?')
     .get(year, person)?.version ?? null
   return { photos, name, submission, favourites, version }
@@ -173,8 +174,9 @@ function commitJob(db, job) {
         INSERT INTO submissions
         SELECT ?, ?, COALESCE(MAX(position) + 1, 0), ? FROM submissions WHERE year = ?
       `).run(year, person, addition.blurb, year)
-      const favourite = db.prepare('INSERT INTO favourites VALUES (?, ?, ?, ?, ?)')
-      addition.favourites.forEach(({ title, type }, position) => favourite.run(year, person, position, title, type))
+      const favourite = db.prepare('INSERT INTO favourites (year, person_id, position, title, kind, artist, note) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      addition.favourites.forEach(({ title, type, category, artist, note }, position) =>
+        favourite.run(year, person, position, title, category ?? type, artist ?? '', note ?? ''))
     }
     for (const [index, { person, after, grantTo }] of job.changes.entries()) {
       const grant = db.prepare('INSERT INTO grants VALUES (?, ?, ?)')

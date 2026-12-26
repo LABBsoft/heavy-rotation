@@ -1,0 +1,340 @@
+{
+  "year": 2026,
+  "published": true,
+  "people": [
+    {
+      "id": "alex",
+      "name": "Alex Vale"
+    },
+    {
+      "id": "sam",
+      "name": "Sam Brook"
+    },
+    {
+      "id": "priya",
+      "name": "Priya Moss"
+    },
+    {
+      "id": "dad",
+      "name": "Dad"
+    },
+    {
+      "id": "empty",
+      "name": "Una Reed"
+    }
+  ],
+  "groups": [
+    {
+      "id": "trail",
+      "name": "Trail Club",
+      "seed": 37,
+      "tint": "#ffdaa0",
+      "members": [
+        "alex",
+        "sam"
+      ]
+    },
+    {
+      "id": "radio",
+      "name": "Radio Club",
+      "seed": 73,
+      "tint": "#c0e3ff",
+      "members": [
+        "sam",
+        "priya"
+      ]
+    }
+  ],
+  "grants": [
+    {
+      "viewer": "dad",
+      "contributor": "alex"
+    },
+    {
+      "viewer": "dad",
+      "contributor": "sam"
+    },
+    {
+      "viewer": "alex",
+      "contributor": "sam"
+    }
+  ],
+  "submissions": [
+    {
+      "person": "alex",
+      "blurb": "I moved closer to the mountains and started taking the long way home. Most of these came with me on the train or up a hill.",
+      "photos": [
+        "alex.jpg"
+      ],
+      "favourites": [
+        {
+          "title": "Blue Rev",
+          "artist": "Alvvays",
+          "category": "Album",
+          "note": "My reliable cure for a grey commute."
+        },
+        {
+          "title": "Perfect Days",
+          "artist": "Wim Wenders",
+          "category": "Film",
+          "note": "I bought a little film camera the next morning."
+        },
+        {
+          "title": "A Walk",
+          "artist": "Tycho",
+          "category": "Track",
+          "note": "For the first steep bit before the trees thin out."
+        },
+        {
+          "title": "The Overstory",
+          "artist": "Richard Powers",
+          "category": "Book",
+          "note": "I keep looking up at the canopy now."
+        },
+        {
+          "title": "Simulation Swarm",
+          "artist": "Big Thief",
+          "category": "Track",
+          "note": "The guitar solo always gets a rewind."
+        },
+        {
+          "title": "Firewatch",
+          "artist": "Campo Santo",
+          "category": "Game",
+          "note": "Two evenings in a borrowed lookout tower."
+        },
+        {
+          "title": "Wild Is the Wind",
+          "artist": "Nina Simone",
+          "category": "Album",
+          "note": "Sunday morning, windows open."
+        },
+        {
+          "title": "The Living Mountain",
+          "artist": "Nan Shepherd",
+          "category": "Book",
+          "note": "Small enough to fit in the side pocket of my pack."
+        },
+        {
+          "title": "After Yang",
+          "artist": "Kogonada",
+          "category": "Film",
+          "note": "Still thinking about those tiny fragments of memory."
+        },
+        {
+          "title": "This Must Be the Place (Naive Melody)",
+          "artist": "Talking Heads",
+          "category": "Track",
+          "note": "We played this on the floor of the new apartment before the furniture arrived."
+        }
+      ]
+    },
+    {
+      "person": "sam",
+      "blurb": "The tomatoes finally grew. I spent a lot of evenings on the back steps with a radio, a bowl of pasta and whoever happened to be passing by.",
+      "photos": [
+        "sam.jpg"
+      ],
+      "favourites": [
+        {
+          "title": "Diamond Life",
+          "artist": "Sade",
+          "category": "Album",
+          "note": "The sound of dinner stretching past sunset."
+        },
+        {
+          "title": "My Favourite Things",
+          "artist": "John Coltrane",
+          "category": "Track",
+          "note": "Thirteen minutes turns out to be exactly enough time to get the kitchen clean."
+        },
+        {
+          "title": "The Taste of Things",
+          "artist": "Trần Anh Hùng",
+          "category": "Film",
+          "note": "I went home and made stock from scratch."
+        },
+        {
+          "title": "Braiding Sweetgrass",
+          "artist": "Robin Wall Kimmerer",
+          "category": "Book",
+          "note": "I lent this to three neighbours in a row."
+        },
+        {
+          "title": "Sweet Thing",
+          "artist": "Rufus & Chaka Khan",
+          "category": "Track",
+          "note": "A perfect bass line to potter around to."
+        },
+        {
+          "title": "In Rainbows",
+          "artist": "Radiohead",
+          "category": "Album",
+          "note": "Back in rotation after a decade away."
+        },
+        {
+          "title": "Somebody Somewhere",
+          "artist": "Hannah Bos & Paul Thureen",
+          "category": "Series",
+          "note": "I stayed for the choir and fell for the friendships."
+        },
+        {
+          "title": "A Short Hike",
+          "artist": "adamgryu",
+          "category": "Game",
+          "note": "I spent most of it fishing."
+        },
+        {
+          "title": "Spill the Wine",
+          "artist": "Eric Burdon & War",
+          "category": "Track",
+          "note": "Our unofficial Friday sign-off."
+        },
+        {
+          "title": "The Art of Eating",
+          "artist": "M. F. K. Fisher",
+          "category": "Book",
+          "note": "Kept by the stove, now wearing a few splashes of sauce."
+        }
+      ]
+    },
+    {
+      "person": "priya",
+      "blurb": "I took the late slot at the neighbourhood radio station. These are the things I kept recommending on air between midnight and two.",
+      "photos": [
+        "priya.jpg"
+      ],
+      "favourites": [
+        {
+          "title": "Raven",
+          "artist": "Kelela",
+          "category": "Album",
+          "note": "The record that made me want better headphones."
+        },
+        {
+          "title": "All We Imagine as Light",
+          "artist": "Payal Kapadia",
+          "category": "Film",
+          "note": "The rain in this sounds just like home."
+        },
+        {
+          "title": "On and On",
+          "artist": "Erykah Badu",
+          "category": "Track",
+          "note": "My first ever request from a stranger."
+        },
+        {
+          "title": "Piranesi",
+          "artist": "Susanna Clarke",
+          "category": "Book",
+          "note": "Each chapter felt like opening a new room."
+        },
+        {
+          "title": "Promises",
+          "artist": "Floating Points, Pharoah Sanders & the London Symphony Orchestra",
+          "category": "Album",
+          "note": "A listener sent this in. I put the whole thing on and watched the lights go out across the street."
+        },
+        {
+          "title": "Nightcall",
+          "artist": "Kavinsky",
+          "category": "Track",
+          "note": "For the last bus out of town."
+        },
+        {
+          "title": "The Bear",
+          "artist": "Christopher Storer",
+          "category": "Series",
+          "note": "We had to take a walk after the Christmas episode."
+        },
+        {
+          "title": "The Dispossessed",
+          "artist": "Ursula K. Le Guin",
+          "category": "Book",
+          "note": "I filled the margins in pencil."
+        },
+        {
+          "title": "In the Mood for Love",
+          "artist": "Wong Kar-wai",
+          "category": "Film",
+          "note": "The colours are even richer on a big screen."
+        },
+        {
+          "title": "Dawn Chorus",
+          "artist": "Thom Yorke",
+          "category": "Track",
+          "note": "The quietest way I know to close a show."
+        }
+      ]
+    },
+    {
+      "person": "dad",
+      "blurb": "I finished the model railway this winter. Here’s what kept me company while I painted hundreds of tiny windows.",
+      "photos": [
+        "dad.jpg"
+      ],
+      "favourites": [
+        {
+          "title": "Graceland",
+          "artist": "Paul Simon",
+          "category": "Album",
+          "note": "Still know every turn in the bass line."
+        },
+        {
+          "title": "The Station Agent",
+          "artist": "Tom McCarthy",
+          "category": "Film",
+          "note": "Worth watching for the friendships alone."
+        },
+        {
+          "title": "Train in Vain",
+          "artist": "The Clash",
+          "category": "Track",
+          "note": "The obvious choice for the first test run."
+        },
+        {
+          "title": "Just Kids",
+          "artist": "Patti Smith",
+          "category": "Book",
+          "note": "Read on the porch in two days."
+        },
+        {
+          "title": "Kind of Blue",
+          "artist": "Miles Davis",
+          "category": "Album",
+          "note": "For the fiddly work with the smallest brush."
+        },
+        {
+          "title": "Detectorists",
+          "artist": "Mackenzie Crook",
+          "category": "Series",
+          "note": "I miss these two like old friends."
+        },
+        {
+          "title": "Northern Sky",
+          "artist": "Nick Drake",
+          "category": "Track",
+          "note": "Best heard while the kettle boils."
+        },
+        {
+          "title": "An Immense World",
+          "artist": "Ed Yong",
+          "category": "Book",
+          "note": "A whole new way of looking at the garden."
+        },
+        {
+          "title": "Local Hero",
+          "artist": "Bill Forsyth",
+          "category": "Film",
+          "note": "The phone box gets me every time."
+        },
+        {
+          "title": "Wichita Lineman",
+          "artist": "Glen Campbell",
+          "category": "Track",
+          "note": "My favourite three minutes on the car radio."
+        }
+      ]
+    }
+  ]
+}

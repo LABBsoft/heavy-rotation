@@ -87,6 +87,12 @@ export function openDatabase(dataDir) {
       CREATE INDEX IF NOT EXISTS sessions_invitation ON sessions (invitation_digest);
       CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
     `)
+    const columns = db.prepare('PRAGMA table_info(favourites)').all()
+    for (const field of ['artist', 'note']) {
+      if (!columns.some(column => column.name === field)) {
+        db.exec(`ALTER TABLE favourites ADD COLUMN ${field} TEXT NOT NULL DEFAULT ''`)
+      }
+    }
     return db
   } catch (error) {
     db.close()

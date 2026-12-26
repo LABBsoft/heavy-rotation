@@ -43,7 +43,7 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
   `)
   function prepareRoster(condition) {
     return prepare(`
-      SELECT p.id, p.name, s.blurb
+      SELECT DISTINCT p.id, p.name, s.blurb
       FROM access_paths a
       JOIN submissions s USING (year, person_id)
       JOIN people p ON p.year = a.year AND p.id = a.person_id
@@ -51,6 +51,7 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
       ORDER BY s.position
     `)
   }
+  const visibleRoster = prepareRoster('1')
   const groupRoster = prepareRoster('a.group_id = ?')
   const otherRoster = prepareRoster(otherPaths)
   const photo = prepare(`
@@ -69,6 +70,7 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
       if (count) groups.push({ ...otherStars, count })
       return groups
     },
+    visible(year, viewer) { return visibleRoster.all(year, viewer) },
     roster(year, viewer, group) {
       return group === otherStars.id ? otherRoster.all(year, viewer) : groupRoster.all(year, viewer, group)
     },
@@ -89,7 +91,7 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
     WHERE p.year = ? AND p.id = ? AND e.fixture = 1
   `)
   const favourites = db.prepare(`
-    SELECT title, kind FROM favourites WHERE year = ? AND person_id = ? ORDER BY position
+    SELECT title, kind, artist, note FROM favourites WHERE year = ? AND person_id = ? ORDER BY position
   `)
   const photos = db.prepare(`
     SELECT id, variants FROM photos LEFT JOIN photo_files USING (id)
@@ -142,15 +144,14 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
       }
     }
 
-    api.get('/2026/groups', authorized((_request, _reply, viewer) => audience.groups(year, viewer)))
-    api.get('/2026/groups/:id', authorized((request, reply, viewer) => {
-      const rows = audience.roster(year, viewer, request.params.id)
-      if (!rows.length) return reply.code(404).send()
+    // Deduplicate by contributor ID before attaching photos and favourites.
+    function profiles(rows) {
       return rows.map(({ id, name, blurb }) => {
         const images = photos.all(year, id)
         return {
           name, blurb,
-          favourites: favourites.all(year, id).map(({ title, kind }) => [title, kind]),
+          favourites: favourites.all(year, id).map(({ title, kind, artist, note }) =>
+            artist || note ? [title, kind, artist, note] : [title, kind]),
           photos: images.map(({ id }) => '/api/photos/' + id),
           photoDetails: images.map(({ id, variants }, position) => {
             const files = variants && JSON.parse(variants)
@@ -166,6 +167,14 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
           }),
         }
       })
+    }
+    api.get('/2026/people', authorized((_request, _reply, viewer) =>
+      profiles(audience.visible(year, viewer))))
+    api.get('/2026/groups', authorized((_request, _reply, viewer) => audience.groups(year, viewer)))
+    api.get('/2026/groups/:id', authorized((request, reply, viewer) => {
+      const rows = audience.roster(year, viewer, request.params.id)
+      if (!rows.length) return reply.code(404).send()
+      return profiles(rows)
     }))
     const servePhoto = authorized((request, reply, viewer) => {
       const size = request.params.size ?? 'medium'

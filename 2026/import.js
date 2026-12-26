@@ -60,7 +60,8 @@ export async function importEdition(file, dataDir, { fixture = false } = {}) {
     const person = id(entry.person, 'submission person')
     const blurb = text(entry.blurb, 'submission blurb')
     const favourites = list(entry.favourites, 'favourites').map(item => [
-      text(item.title, 'favourite title'), text(item.type, 'favourite type'),
+      text(item.title, 'favourite title'), text(item.category ?? item.type, 'favourite category'),
+      text(item.artist ?? '', 'favourite artist'), text(item.note ?? '', 'favourite note'),
     ])
     const photos = []
     for (const source of list(entry.photos, 'photos')) photos.push(await readPhoto(root, source))
@@ -96,7 +97,7 @@ export async function importEdition(file, dataDir, { fixture = false } = {}) {
     const insertGroup = db.prepare('INSERT INTO groups VALUES (?, ?, ?, ?, ?)')
     const insertMember = db.prepare('INSERT INTO memberships VALUES (?, ?, ?)')
     const insertSubmission = db.prepare('INSERT INTO submissions VALUES (?, ?, ?, ?)')
-    const insertFavourite = db.prepare('INSERT INTO favourites VALUES (?, ?, ?, ?, ?)')
+    const insertFavourite = db.prepare('INSERT INTO favourites (year, person_id, position, title, kind, artist, note) VALUES (?, ?, ?, ?, ?, ?, ?)')
     const insertPhoto = db.prepare('INSERT INTO photos VALUES (?, ?, ?, ?, ?, ?)')
     const insertGrant = db.prepare('INSERT INTO grants VALUES (?, ?, ?)')
     for (const person of people) insertPerson.run(year, ...person)
@@ -106,7 +107,7 @@ export async function importEdition(file, dataDir, { fixture = false } = {}) {
     }
     for (const [position, { person, blurb, favourites, photos }] of submissions.entries()) {
       insertSubmission.run(year, person, position, blurb)
-      favourites.forEach(([title, kind], index) => insertFavourite.run(year, person, index, title, kind))
+      favourites.forEach(([title, kind, artist, note], index) => insertFavourite.run(year, person, index, title, kind, artist, note))
       photos.forEach(({ mime, bytes }, index) => insertPhoto.run(randomUUID(), year, person, index, mime, bytes))
     }
     for (const grant of grants) insertGrant.run(year, ...grant)
