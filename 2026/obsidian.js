@@ -95,7 +95,7 @@ export async function convert(root, report = () => {}) {
       for (const name of (await readdir(directory)).sort()) {
         if (name === '.DS_Store' || name === 'Thumbs.db') continue
         await checkPath(join(directory, name))
-        if (/\.mp4$/i.test(name)) {
+        if (/\.(?:mp4|mov)$/i.test(name)) {
           videos++
           continue
         }
@@ -105,7 +105,7 @@ export async function convert(root, report = () => {}) {
         unique.add(key)
         files.push(name)
       }
-      if (videos) report(person + ': skipped ' + videos + ' MP4 file(s) (local only)')
+      if (videos) report(person + ': skipped ' + videos + ' video file(s) (MP4/MOV, local only)')
       const prefix = 'photos/' + person + '/'
       const profile = files.find(name => [name, prefix + name, '2026/' + prefix + name].includes(portrait))
       if (!profile) throw new Error('Profile must match a still image in ' + prefix)

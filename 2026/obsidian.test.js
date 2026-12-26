@@ -108,9 +108,9 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   for (const name of ['b.jpg', 'a.JPG']) {
     await sharp({ create: { width: 60, height: 48, channels: 3, background: 'red' } }).jpeg().toFile(join(folder, name))
   }
-  await writeFile(join(folder, 'clip.mp4'), 'local video')
-  await writeFile(join(folder, 'second.MP4'), 'local video')
-  for (const path of ['clip.mp4', '../empty/z.heic', 'photos/other/z.heic', 'missing.jpg']) {
+  const videos = ['clip.mp4', 'second.MP4', 'clip.mov', 'z.MOV']
+  for (const video of videos) await writeFile(join(folder, video), 'local video')
+  for (const path of ['clip.mp4', 'z.MOV', '../empty/z.heic', 'photos/other/z.heic', 'missing.jpg']) {
     await writeFile(file, note.replace('2026/photos/empty/z.heic', path))
     await assert.rejects(convert(year), /Profile/)
   }
@@ -133,14 +133,14 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   await writeFile(join(year, template), 'Unfilled template')
   await writeFile(join(root, 'unrelated.md'), 'Ignore this vault note')
   const progress = cli('obsidian.js', '--folder', root, '--dry-run')
-  assert.match(progress, /empty: skipped 2 MP4/)
+  assert.match(progress, /empty: skipped 4 video/)
   assert.ok(progress.includes('[1/3] Checking photos/empty/z.heic'))
   assert.ok(progress.includes('[3/3] Checking photos/empty/b.jpg'))
   assert.match(progress, /Validated 3 photos for 1 contributor/)
   assert.deepEqual((await readdir(year)).sort(), ['empty.md', 'photos', template])
-  assert.match(cli('obsidian.js', '--folder', root, '--output', 'inventory.json'), /empty: skipped 2 MP4/)
-  assert.doesNotMatch(await readFile(manifest, 'utf8'), /\.mp4/i)
-  assert.equal(await readFile(join(folder, 'clip.mp4'), 'utf8'), 'local video')
+  assert.match(cli('obsidian.js', '--folder', root, '--output', 'inventory.json'), /empty: skipped 4 video/)
+  assert.doesNotMatch(await readFile(manifest, 'utf8'), /\.(?:mp4|mov)/i)
+  for (const video of videos) assert.equal(await readFile(join(folder, video), 'utf8'), 'local video')
   cli('obsidian.js', '--folder', year, '--output', 'direct.json')
   assert.deepEqual(await readFile(manifest), await readFile(join(year, 'direct.json')))
   const record = JSON.parse(await readFile(manifest)).contributors[0]
