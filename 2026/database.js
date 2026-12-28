@@ -83,6 +83,17 @@ export function openDatabase(dataDir) {
         PRIMARY KEY (year, viewer_id),
         FOREIGN KEY (year, viewer_id) REFERENCES people ON DELETE CASCADE
       ) STRICT, WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS curator_preview (
+        year INTEGER PRIMARY KEY REFERENCES editions ON DELETE CASCADE,
+        digest TEXT NOT NULL,
+        redeemed INTEGER NOT NULL CHECK (redeemed IN (0, 1)),
+        expires_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE TRIGGER IF NOT EXISTS clear_curator_preview
+      AFTER UPDATE OF published, fixture ON editions
+      WHEN NEW.published OR NEW.fixture BEGIN
+        DELETE FROM curator_preview WHERE year = NEW.year;
+      END;
       CREATE TABLE IF NOT EXISTS sessions (
         digest TEXT PRIMARY KEY, invitation_digest TEXT NOT NULL,
         expires_at INTEGER NOT NULL,

@@ -21,7 +21,9 @@ let members = [], active = 0
 const login = $('#login'), viewer = $('#viewer')
 const entryStatus = $('#entry-status'), skyStatus = $('#sky-status')
 const logout = $('#logout')
-const invitation = location.hash.startsWith('#invite=') ? location.hash.slice('#invite='.length) : null
+const curatorLink = location.hash.startsWith('#preview=')
+const invitation = curatorLink ? location.hash.slice('#preview='.length)
+  : location.hash.startsWith('#invite=') ? location.hash.slice('#invite='.length) : null
 if (invitation !== null) history.replaceState(null, '', '/2026/')
 const linkPrompt = 'Open your personal invitation to enter. Ask the curator if you need a link.'
 
@@ -124,13 +126,14 @@ async function restore() {
   entryStatus.textContent = invitation === null ? 'Checking your session…' : 'Opening your invitation…'
   try {
     if (invitation !== null) {
-      const exchanged = await fetch('/api/auth/invite', {
+      const exchanged = await fetch(curatorLink ? '/api/auth/preview' : '/api/auth/invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: invitation }),
       })
       if (exchanged.status === 401) {
-        entryStatus.textContent = 'This invitation is unavailable. Ask the curator for a current link.'
+        entryStatus.textContent = curatorLink ? 'Preview unavailable. Start a new preview from your Mac.'
+          : 'This invitation is unavailable. Ask the curator for a current link.'
         return
       }
       if (exchanged.status !== 204) throw new Error()

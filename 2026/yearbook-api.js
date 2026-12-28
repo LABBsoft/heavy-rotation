@@ -82,6 +82,16 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
 
 export function registerYearbook(app, db, { testViewers, production, dataDir }) {
   const audience = prepareAudience(db)
+  const allSubmissions = db.prepare(`
+    SELECT p.id, p.name, s.blurb FROM submissions s
+    JOIN people p ON p.year = s.year AND p.id = s.person_id
+    WHERE s.year = ? ORDER BY s.position
+  `)
+  const submissionPhoto = db.prepare(`
+    SELECT p.id, p.mime, p.bytes, f.revision, f.variants
+    FROM photos p JOIN submissions USING (year, person_id)
+    LEFT JOIN photo_files f USING (id) WHERE p.year = ? AND p.id = ?
+  `)
   const people = db.prepare(`
     SELECT p.id, p.name FROM people p JOIN editions e USING (year)
     WHERE p.year = ? AND e.fixture = 1 ORDER BY p.name, p.id
@@ -138,7 +148,7 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
       try {
         const session = identity(request)
         if (!session) return reply.code(401).send()
-        return read(request, reply, session.viewer)
+        return read(request, reply, session)
       } finally {
         db.exec('ROLLBACK')
       }
@@ -169,18 +179,20 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
         }
       })
     }
-    api.get('/2026/people', authorized((_request, _reply, viewer) =>
-      profiles(audience.visible(year, viewer))))
-    api.get('/2026/groups', authorized((_request, _reply, viewer) => audience.groups(year, viewer)))
-    api.get('/2026/groups/:id', authorized((request, reply, viewer) => {
+    api.get('/2026/people', authorized((_request, _reply, { curator, viewer }) =>
+      profiles(curator ? allSubmissions.all(year) : audience.visible(year, viewer))))
+    api.get('/2026/groups', authorized((_request, _reply, { curator, viewer }) =>
+      curator ? [] : audience.groups(year, viewer)))
+    api.get('/2026/groups/:id', authorized((request, reply, { curator, viewer }) => {
+      if (curator) return reply.code(404).send()
       const rows = audience.roster(year, viewer, request.params.id)
       if (!rows.length) return reply.code(404).send()
       return profiles(rows)
     }))
-    const servePhoto = authorized((request, reply, viewer) => {
+    const servePhoto = authorized((request, reply, { curator, viewer }) => {
       const size = request.params.size ?? 'medium'
       if (!['small', 'medium', 'original', 'download'].includes(size)) return reply.code(404).send()
-      const image = audience.photo(year, viewer, request.params.id)
+      const image = curator ? submissionPhoto.get(year, request.params.id) : audience.photo(year, viewer, request.params.id)
       if (!image || (production && !image.variants)) return reply.code(404).send()
       const info = image.variants && resolvedVariant(JSON.parse(image.variants), size)
       const mime = info ? photoFormats[info.format][0] : image.mime

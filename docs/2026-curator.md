@@ -1,5 +1,35 @@
 # Private 2026 submissions
 
+## Preview the unpublished edition on your Mac
+
+From the repository root with Node 24 and the Fly CLI signed in to an account
+with SSH access to `heavy-rotation`, run the following. No local data or npm install is needed.
+
+```sh
+node 2026/open-preview.js
+```
+
+Allow Terminal to control Safari if prompted. The launcher opens the live viewer
+with every submitted profile, including original photos and downloads. Use a private
+Mac and keep the tab and downloads private. Never forward the opening URL or run
+the SSH issue command manually. Only trusted curators should have Fly SSH access.
+
+Fly SSH returns a single-use secret to the launcher. Safari receives it in a fragment
+that the viewer removes and exchanges by same-origin POST within two minutes.
+Only digests persist on the volume. The HttpOnly session lasts four hours and
+replaces this browser's viewer cookie. A new launch invalidates the previous
+launch or session. Publishing or switching to fixtures disables preview.
+No contributor identity, invitations, permissions or publication changes are required.
+
+Choose **Exit preview** or revoke the pending link and session from the repository root.
+
+```sh
+node 2026/open-preview.js revoke
+```
+
+Revocation blocks subsequent requests. Close open tabs and remove any saved
+downloads separately. If Safari fails to open or the link times out, launch again.
+
 Run the commands below in PowerShell from the repository's `2026` package. Use Node 24.11+ and `npm ci` including dev dependencies. Keep the vault, manifests, stages, database, backups and console output outside Git, Vite and any public share. Use a private directory with restricted permissions. All example names are fictional.
 
 ## Position circular portraits on macOS

@@ -24,6 +24,14 @@ export function registerAuth(api, db, { production, testIdentity, testCookie }) 
   )
   const deleteSession = db.prepare('DELETE FROM sessions WHERE digest = ?')
   const deleteExpired = db.prepare('DELETE FROM sessions WHERE expires_at <= ?')
+  const previewSeconds = 4 * 60 * 60
+  const eligiblePreview = `year = ? AND digest = ? AND expires_at > ?
+    AND EXISTS (SELECT 1 FROM editions e WHERE e.year = curator_preview.year
+      AND e.published = 0 AND e.fixture = 0)`
+  const redeem = db.prepare(`UPDATE curator_preview SET digest = ?, redeemed = 1, expires_at = ?
+    WHERE redeemed = 0 AND ${eligiblePreview}`)
+  const preview = db.prepare(`SELECT 1 FROM curator_preview WHERE redeemed = 1 AND ${eligiblePreview}`)
+  const endPreview = db.prepare('DELETE FROM curator_preview WHERE redeemed = 1 AND digest = ?')
 
   function sessionDigest(request) {
     const match = request.headers.cookie?.match(cookiePattern)
@@ -41,12 +49,24 @@ export function registerAuth(api, db, { production, testIdentity, testCookie }) 
     if (session) {
       const viewer = readSession.get(session, now(), year, Number(production))?.viewer_id
       if (viewer) return { viewer, preview: false }
+      if (preview.get(year, session, now())) return { curator: true, preview: true }
     }
     const viewer = testIdentity(request)
     return viewer ? { viewer, preview: true } : null
   }
 
   api.get('/me', (request, reply) => identity(request) ?? reply.code(401).send())
+  api.post('/auth/preview', { onRequest: sameOrigin, bodyLimit: 1024 }, (request, reply) => {
+    if (!request.headers.origin) return reply.code(403).send()
+    const token = request.body?.token
+    if (typeof token !== 'string' || !tokenPattern.test(token)) return reply.code(401).send()
+    const session = newToken()
+    const time = now()
+    if (!redeem.run(digest(session), time + previewSeconds, year, digest(token), time).changes) {
+      return reply.code(401).send()
+    }
+    return reply.header('Set-Cookie', cookie(session, previewSeconds)).code(204).send()
+  })
   api.post('/auth/invite', { onRequest: sameOrigin, bodyLimit: 1024 }, (request, reply) => {
     const token = request.body?.token
     if (typeof token !== 'string' || !tokenPattern.test(token)) return reply.code(401).send()
@@ -62,7 +82,10 @@ export function registerAuth(api, db, { production, testIdentity, testCookie }) 
   })
   api.post('/auth/logout', { onRequest: sameOrigin }, (request, reply) => {
     const session = sessionDigest(request)
-    if (session) deleteSession.run(session)
+    if (session) {
+      deleteSession.run(session)
+      endPreview.run(session)
+    }
     const clear = cookie('', 0)
     return reply.header('Set-Cookie', testCookie ? [clear, testCookie] : clear).code(204).send()
   })
