@@ -3,7 +3,7 @@ WORKDIR /app/2026
 COPY 2026/package.json 2026/package-lock.json ./
 RUN npm ci
 COPY 2026/index.html 2026/main.js 2026/style.css 2026/vite.config.js ./
-COPY 2026/yearbook.js 2026/motion.js 2026/constellation.js ./
+COPY 2026/yearbook.js 2026/motion.js 2026/constellation.js 2026/photo-viewer.js ./
 COPY 2026/public/icon.svg 2026/public/orion.webp ./public/
 RUN npm run build && npm prune --omit=dev
 

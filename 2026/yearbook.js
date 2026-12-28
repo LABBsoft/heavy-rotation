@@ -1,5 +1,7 @@
 import { atmosphere, enterView, finishTransition, reduced, revealReader, updateCount } from './motion.js'
-import { constellation, portraitLayout } from './constellation.js'
+import { portraitLayout } from './constellation.js'
+
+import { galleryPhotos, photoViewer } from './photo-viewer.js'
 
 const $ = s => document.querySelector(s)
 const cover = $('#cover'), reader = $('#reader')
@@ -7,13 +9,14 @@ const feed = $('#feed'), map = $('#map')
 const paging = matchMedia('(max-width: 760px), (pointer: coarse)')
 feed.classList.toggle('paged', paging.matches)
 const updateDepth = atmosphere($('#sky'), feed)
-const gallery = $('#gallery'), lightbox = $('#lightbox')
-const tiles = $('#tiles'), slides = $('#slides')
-let photos = [], currentPhoto = 0
+const gallery = $('#gallery'), tiles = $('#tiles')
+const destinations = $('#destinations')
+const openPhoto = photoViewer($('#photo-viewer'), feed)
+let photos = []
 let visitTimer
 const locator = $('#locator .pattern'), cards = $('#cards')
 const skyMap = $('#constellation'), field = $('#field')
-let stars = [], members = [], active = 0
+let members = [], active = 0
 const login = $('#login'), viewer = $('#viewer')
 const entryStatus = $('#entry-status'), skyStatus = $('#sky-status')
 const logout = $('#logout')
@@ -25,29 +28,25 @@ function show(view) {
   clearTimeout(visitTimer)
   finishTransition()
   if (view !== reader) $('#sky').style.removeProperty('--depth')
-  for (const el of [cover, skyMap, reader, gallery, lightbox]) el.hidden = el !== view
+  for (const el of [cover, skyMap, reader, gallery]) el.hidden = el !== view
   $('main').classList.toggle('sky-open', view === skyMap)
-  logout.hidden = view === cover
+  logout.hidden = destinations.hidden
   $('span.hint').hidden = view !== cover
-  $('header').hidden = $('footer').hidden = [reader, gallery, lightbox].includes(view)
+  $('header').hidden = $('footer').hidden = [reader, gallery].includes(view)
   $('#reset').click()
 }
 
-function diagram(stars, width = 100, height = 100) {
-  const lines = stars.map(({x,y,parent}) => {
-    if (parent < 0) return ''
-    const from = stars[parent]
-    return `<line x1="${from.x}" y1="${from.y}" x2="${x}" y2="${y}"/>`
-  })
+function diagram(points, width, height) {
+  const lines = points.flatMap(({x,y,links}) => links.map(i =>
+    `<line x1="${points[i].x}" y1="${points[i].y}" x2="${x}" y2="${y}"/>`))
   return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg>`
 }
 
-function plot(container, stars, roster) {
-  // Centre the visible portraits even when the group has uneven outer margins.
-  const xs = stars.map(point => point.x)
-  const shift = 50 - (Math.min(...xs) + Math.max(...xs)) / 2
-  stars = stars.map(point => ({...point, x: point.x + shift}))
-  container.innerHTML = diagram(stars)
+function plot(container, roster) {
+  const compact = roster.length > 9
+  container.classList.toggle('long', compact)
+  const { points: stars, height } = portraitLayout(roster.length, 800, 640, 64)
+  container.innerHTML = compact ? '' : diagram(stars, 800, height)
   for (const [i, {x,y}] of stars.entries()) {
     const star = document.createElement('button')
     const person = roster[i]
@@ -55,8 +54,8 @@ function plot(container, stars, roster) {
     star.setAttribute('aria-label', person.name)
     star.append(avatar(person))
     star.onclick = () => jump(i)
-    star.style.left = x+'%'
-    star.style.top = y+'%'
+    star.style.left = x / 800 * 100 + '%'
+    star.style.top = y / height * 100 + '%'
     container.append(star)
   }
 }
@@ -67,7 +66,8 @@ function layoutMap() {
   const diameter = map.querySelector('.member').offsetWidth
   const size = [width, field.clientHeight, diameter].join('/')
   if (map.firstElementChild?.dataset.size === size) return
-  const layout = portraitLayout(stars, width, field.clientHeight, diameter)
+  const layout = portraitLayout(members.length, width, field.clientHeight, diameter)
+  map.style.setProperty('--caption', layout.labelWidth+'px')
   map.style.height = layout.height+'px'
   map.querySelector('svg')?.remove()
   map.insertAdjacentHTML('afterbegin', diagram(layout.points, width, layout.height))
@@ -176,23 +176,31 @@ async function loadSky() {
   if (response.status === 401) return leaveSky(linkPrompt)
   if (!response.ok) throw new Error()
   members = await response.json()
-  stars = constellation(members.length, 73)
-  photos = members.flatMap(person => person.photoDetails.map(photo => ({...photo, name:person.name})))
-  $('#gallery-open').disabled = !photos.length
+  photos = galleryPhotos(members)
+  destinations.hidden = false
+  login.hidden = true
+  entryStatus.textContent = ''
+  show(cover)
+  $('#friends').focus({preventScroll:true})
   $('#size').textContent = friendCount(members.length)
   skyStatus.textContent = members.length ? '' : 'There are no submissions shared with you yet.'
-  if (members.length) plot(locator, stars, members)
-  show(skyMap)
+  if (members.length) plot(locator, members)
   map.replaceChildren(...members.map((person, i) => {
     const star = document.createElement('button')
     star.className = 'member'
+    star.title = person.name
     const name = document.createElement('span')
     name.textContent = person.name
     star.append(avatar(person), name)
     star.onclick = () => openList(i)
     return star
   }))
+}
+
+$('#friends').onclick = () => {
+  show(skyMap)
   layoutMap()
+  $('#sky-back').focus({preventScroll:true})
   field.scrollTop = 0
   enterView(skyMap)
 }
@@ -206,6 +214,7 @@ function photoImage(photo, index, size) {
 
 $('#gallery-open').onclick = () => {
   if (!tiles.childElementCount) {
+    $('#gallery-status').textContent = photos.length ? '' : 'No gallery photos have been shared with you yet.'
     $('#photo-count').textContent = photos.length + (photos.length === 1 ? ' photo' : ' photos')
     tiles.replaceChildren(...photos.map((photo, index) => {
       const button = document.createElement('button')
@@ -213,7 +222,7 @@ $('#gallery-open').onclick = () => {
       name.textContent = photo.name
       button.setAttribute('aria-label', 'Open photo ' + (index + 1) + ' from ' + photo.name)
       button.append(photoImage(photo, index, 'small'), name)
-      button.onclick = () => openPhoto(index)
+      button.onclick = () => openPhoto(photo.name, photos, index, button, tiles)
       return button
     }))
   }
@@ -222,49 +231,12 @@ $('#gallery-open').onclick = () => {
   enterView(gallery)
 }
 
-$('#gallery-back').onclick = () => {
-  show(skyMap)
-  layoutMap()
-  $('#gallery-open').focus({preventScroll:true})
-  enterView(skyMap)
+function returnHome(action) {
+  show(cover)
+  $(action).focus({preventScroll:true})
 }
-
-function displayPhoto(index) {
-  currentPhoto = index
-  $('#photo-position').textContent = (index + 1) + ' / ' + photos.length
-  $('#photo-name').textContent = photos[index].name
-  $('#previous-photo').disabled = !index
-  $('#next-photo').disabled = index === photos.length - 1
-}
-
-function openPhoto(index) {
-  if (!slides.childElementCount) {
-    slides.replaceChildren(...photos.map((photo, i) => photoImage(photo, i, 'medium')))
-  }
-  show(lightbox)
-  displayPhoto(index)
-  slides.scrollTo({left:index * slides.clientWidth, behavior:'instant'})
-  slides.focus({preventScroll:true})
-  enterView(lightbox)
-}
-
-slides.onscroll = () => {
-  if (!slides.clientWidth) return
-  const index = Math.round(slides.scrollLeft / slides.clientWidth)
-  if (index !== currentPhoto && photos[index]) displayPhoto(index)
-}
-function movePhoto(step) {
-  const index = currentPhoto + step
-  if (photos[index]) slides.scrollTo({left:index * slides.clientWidth, behavior:behavior()})
-}
-$('#previous-photo').onclick = () => movePhoto(-1)
-$('#next-photo').onclick = () => movePhoto(1)
-$('#photos-back').onclick = () => {
-  show(gallery)
-  const tile = tiles.children[currentPhoto]
-  tile.focus({preventScroll:true})
-  tile.scrollIntoView({block:'nearest'})
-}
+$('#gallery-back').onclick = () => returnHome('#gallery-open')
+$('#sky-back').onclick = () => returnHome('#friends')
 
 const clipping = new ResizeObserver(entries => {
   for (const { target } of entries) {
@@ -334,7 +306,7 @@ function artworkPlaceholder(title, category) {
 function card(person) {
   const article = document.createElement('article')
   article.innerHTML = `<div class="profile">
-    <div class="portrait"><button></button></div>
+    <button class="portrait"></button>
     <h3></h3>
     <div class="label">Favourites</div>
     <ol></ol>
@@ -376,21 +348,32 @@ function card(person) {
     article.querySelector('.portrait').remove()
     return article
   }
-  const photoElement = portrait(person.photos[0], person.name)
-  photoElement.loading = 'lazy'
-  article.querySelector('.portrait').prepend(photoElement)
-  let photo = 0
-  const button = article.querySelector('.portrait button')
-  button.hidden = person.photos.length < 2
-  button.setAttribute('aria-label', 'Next photo of ' + person.name)
-  const updateCounter = () => {
-    button.textContent = (photo + 1) + ' / ' + person.photos.length + ' →'
-  }
-  updateCounter()
-  button.onclick = () => {
-    photo = (photo + 1) % person.photos.length
-    photoElement.src = person.photos[photo]
-    updateCounter()
+  const [profile, ...gallery] = person.photoDetails
+  const button = article.querySelector('.portrait')
+  const image = portrait(profile.medium)
+  image.loading = 'lazy'
+  button.append(image)
+  button.setAttribute('aria-label', 'Open portrait of ' + person.name)
+  button.onclick = () => openPhoto(person.name, [profile], 0, button, paging.matches ? article : feed)
+  if (gallery.length) {
+    const grid = document.createElement('div')
+    grid.className = 'gallery'
+    for (const [i, photo] of gallery.entries()) {
+      const tile = document.createElement('div')
+      const thumbnail = document.createElement('button')
+      const label = person.name + ' · Photo ' + (i + 1) + ' of ' + gallery.length
+      thumbnail.append(photoImage({...photo, name:person.name}, i, 'small'))
+      thumbnail.setAttribute('aria-label', 'Open ' + label)
+      thumbnail.onclick = () => openPhoto(person.name, gallery, i, thumbnail, paging.matches ? article : feed)
+      const download = document.createElement('a')
+      download.href = photo.download
+      download.download = ''
+      download.textContent = '↓'
+      download.setAttribute('aria-label', 'Download ' + label)
+      tile.append(thumbnail, download)
+      grid.append(tile)
+    }
+    article.firstElementChild.append(grid)
   }
   return article
 }
@@ -456,13 +439,13 @@ paging.addEventListener('change', () => {
   if (!reader.hidden && !reader.inert) jump(active, 'instant')
 })
 function leaveSky(message) {
+  destinations.hidden = true
   show(cover)
   entryStatus.textContent = message
   clipping.disconnect()
-  stars = []
   members = []
   photos = []
-  for (const el of [cards, map, locator, $('#size'), tiles, slides, $('#photo-name'), $('#count')]) el.replaceChildren()
+  for (const el of [cards, map, locator, $('#size'), tiles, $('#photo-count'), $('#count')]) el.replaceChildren()
   if (!login.hidden) viewer.focus()
   else void loadViewers()
 }
@@ -473,8 +456,8 @@ logout.onclick = async () => {
     if ((await fetch('/api/auth/logout', { method: 'POST' })).status !== 204) throw new Error()
     leaveSky('You signed out. Open your personal invitation to return.')
   } catch {
-    show(skyMap)
-    skyStatus.textContent = 'Could not sign out. Try again.'
+    const status = cover.hidden ? skyStatus : entryStatus
+    status.textContent = 'Could not sign out. Try again.'
   } finally {
     logout.disabled = false
   }
@@ -484,16 +467,12 @@ window.addEventListener('pageshow', event => {
 })
 void restore()
 document.onkeydown = e => {
-  if ($('dialog').open) return
+  if ($('dialog[open]')) return
   if (e.key === 'Escape') {
     if (!reader.hidden && !reader.inert) return $('#return').click()
-    if (!lightbox.hidden) return $('#photos-back').click()
+    if (!skyMap.hidden && !skyMap.inert) return $('#sky-back').click()
     if (!gallery.hidden) return $('#gallery-back').click()
     return $('#reset').click()
-  }
-  if (['ArrowLeft','ArrowRight'].includes(e.key) && !lightbox.hidden) {
-    e.preventDefault()
-    return movePhoto(e.key === 'ArrowLeft' ? -1 : 1)
   }
   if (reader.hidden || reader.inert) return
   if (['ArrowLeft','ArrowRight'].includes(e.key)) {

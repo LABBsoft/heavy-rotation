@@ -33,6 +33,10 @@
     <section id="cover">
       <div class="label">The Collective Yearbook</div>
       <h1>HEAVY<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="M0-50V50M-50 0H50M-35-35L35 35M35-35L-35 35" stroke="currentColor" stroke-width="14"/></svg><br>ROTATION</h1>
+      <div id="destinations" hidden>
+        <button id="friends">See your friends</button>
+        <button id="gallery-open">Go to the gallery</button>
+      </div>
       <form id="login" hidden>
         <select required id="viewer" aria-label="Local test viewer"></select>
         <button aria-label="Enter your sky">Enter <span>→</span></button>
@@ -42,32 +46,18 @@
     <div id="constellation" hidden>
       <div class="sky-title">
         <div><h2>Your sky</h2><span id="size"></span></div>
-        <button id="gallery-open">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="1.6"/><path d="m3 18 5-5 3 3 5-6 6 7"/></svg>
-          Gallery
-        </button>
+        <button id="sky-back">← Galaxy</button>
       </div>
       <p id="sky-status" role="status"></p>
       <div id="field"><div id="map"></div></div>
     </div>
     <div id="gallery" hidden>
       <div class="toolbar">
-        <button id="gallery-back">← Constellation</button>
+        <button id="gallery-back">← Galaxy</button>
         <span id="photo-count"></span>
       </div>
+      <p id="gallery-status" role="status"></p>
       <div id="tiles" role="region" aria-label="Shared photos"></div>
-    </div>
-    <div id="lightbox" hidden>
-      <div class="toolbar">
-        <button id="photos-back">← Gallery</button>
-        <span id="photo-position"></span>
-      </div>
-      <div id="slides" tabindex="0" role="region" aria-label="Full size photos"></div>
-      <div id="photo-nav">
-        <button id="previous-photo" aria-label="Previous photo">←</button>
-        <span id="photo-name" aria-live="polite"></span>
-        <button id="next-photo" aria-label="Next photo">→</button>
-      </div>
     </div>
     <div id="reader" hidden>
       <div class="toolbar">
@@ -94,6 +84,22 @@
     <p id="instrument">Nancy Grace Roman Space Telescope · Wide Field Instrument</p>
     <p id="credit">NASA, STScI, Caltech/IPAC. Image processing by Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Alyssa Pagan (STScI), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC).</p>
     <a href="https://science.nasa.gov/missions/roman-space-telescope/nasas-roman-image-of-orion-nebula-showcases-widespread-star-birth/" target="_blank" rel="noopener">Original image ↗</a>
+  </dialog>
+  <dialog id="photo-viewer" aria-label="Photo viewer">
+    <div class="photo-bar">
+      <span id="photo-position" aria-live="polite"></span>
+      <button id="photo-close" autofocus>Close ×</button>
+    </div>
+    <div id="photo-stage">
+      <div id="photo-frame"></div>
+      <span role="status"></span>
+    </div>
+    <div class="photo-bar">
+      <button class="circle" id="photo-prev" aria-label="Previous photo">←</button>
+      <button id="hi-res" aria-pressed="false">HI-RES</button>
+      <a download>Download ↓</a>
+      <button class="circle" id="photo-next" aria-label="Next photo">→</button>
+    </div>
   </dialog>
   <script type="module" src="./main.js"></script>
 </body>
