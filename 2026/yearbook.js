@@ -1,4 +1,4 @@
-import { atmosphere, enterView, finishTransition, reduced, revealReader, updateCount } from './motion.js'
+import { atmosphere, enterView, finishTransition, reduced, updateCount } from './motion.js'
 import { portraitLayout } from './constellation.js'
 
 import { galleryPhotos, photoViewer } from './photo-viewer.js'
@@ -61,7 +61,7 @@ function plot(container, roster) {
 }
 
 function layoutMap() {
-  if (skyMap.hidden || skyMap.inert || !members.length || !map.clientWidth) return
+  if (skyMap.hidden || !members.length || !map.clientWidth) return
   const width = map.clientWidth
   const diameter = map.querySelector('.member').offsetWidth
   const size = [width, field.clientHeight, diameter].join('/')
@@ -202,7 +202,6 @@ $('#friends').onclick = () => {
   layoutMap()
   $('#sky-back').focus({preventScroll:true})
   field.scrollTop = 0
-  enterView(skyMap)
 }
 
 function photoImage(photo, index, size) {
@@ -379,15 +378,12 @@ function card(person) {
 }
 
 function openList(index) {
-  finishTransition()
-  const rect = map.querySelectorAll('.member')[index].getBoundingClientRect()
   show(reader)
   clipping.disconnect()
   cards.replaceChildren(...members.map(card))
   select(index, true)
   jump(index, 'instant')
   feed.focus({preventScroll:true})
-  revealReader(reader, skyMap, rect)
 }
 
 $('#return').onclick = () => {
@@ -396,7 +392,6 @@ $('#return').onclick = () => {
   const star = map.querySelectorAll('button')[active]
   star.focus({preventScroll:true})
   star.scrollIntoView({block:'nearest'})
-  revealReader(reader, skyMap, star.getBoundingClientRect(), true)
 }
 
 function visit(index) {
@@ -415,7 +410,7 @@ function select(index, direct = false) {
 }
 
 function trackProfile() {
-  if (reader.hidden || reader.inert) return
+  if (reader.hidden) return
   if (paging.matches) {
     const index = Math.round(feed.scrollLeft / feed.clientWidth)
     if (index !== active && cards.children[index]) select(index)
@@ -436,7 +431,7 @@ function jump(index, motion = behavior()) {
 }
 paging.addEventListener('change', () => {
   feed.classList.toggle('paged', paging.matches)
-  if (!reader.hidden && !reader.inert) jump(active, 'instant')
+  if (!reader.hidden) jump(active, 'instant')
 })
 function leaveSky(message) {
   destinations.hidden = true
@@ -469,12 +464,12 @@ void restore()
 document.onkeydown = e => {
   if ($('dialog[open]')) return
   if (e.key === 'Escape') {
-    if (!reader.hidden && !reader.inert) return $('#return').click()
-    if (!skyMap.hidden && !skyMap.inert) return $('#sky-back').click()
+    if (!reader.hidden) return $('#return').click()
+    if (!skyMap.hidden) return $('#sky-back').click()
     if (!gallery.hidden) return $('#gallery-back').click()
     return $('#reset').click()
   }
-  if (reader.hidden || reader.inert) return
+  if (reader.hidden) return
   if (['ArrowLeft','ArrowRight'].includes(e.key)) {
     e.preventDefault()
     jump(active + (e.key === 'ArrowLeft' ? -1 : 1))

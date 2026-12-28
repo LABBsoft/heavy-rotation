@@ -211,7 +211,6 @@ li .disclosure{grid-column:2/-1}
 .old-count{position:absolute;right:0;white-space:nowrap;top:0}
 .member.visited :is(img,.initials){border-color:#ffce88;box-shadow:0 0 0 3px #291a20,0 0 19px #ffa04ec9}
 .profile .resizing:not(.expanded),.profile .resizing{display:block;overflow:hidden;overflow-anchor:none}
-#reader[inert],#constellation[inert]{pointer-events:none}
 .meteor{display:none;pointer-events:none;position:absolute;z-index:1}
 @media(prefers-reduced-motion:no-preference){
  button{transition:scale 120ms ease-out,color .2s,border-color .2s,background .2s}

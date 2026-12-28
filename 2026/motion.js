@@ -1,7 +1,6 @@
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const ease = 'cubic-bezier(.2,.75,.24,1)'
 const running = new Set()
-let outgoing
 
 function animate(element, frames, duration, options = {}) {
   if (reduced.matches) return
@@ -13,49 +12,11 @@ function animate(element, frames, duration, options = {}) {
 }
 
 export function finishTransition() {
-  if (outgoing) {
-    outgoing.hidden = true
-    outgoing.inert = false
-    outgoing = null
-  }
   for (const animation of running) animation.cancel()
-}
-
-function exit(element, frames, duration, options) {
-  if (reduced.matches) return
-  outgoing = element
-  element.inert = true
-  element.hidden = false
-  const animation = animate(element, frames, duration, options)
-  animation.onfinish = () => {
-    if (outgoing !== element || animation.playState !== 'finished') return
-    element.hidden = true
-    element.inert = false
-    outgoing = null
-  }
 }
 
 export function enterView(view) {
   animate(view, { opacity: [0, 1], transform: ['scale(.97)', 'scale(1)'] }, 220)
-}
-
-export function revealReader(reader, view, rect, closing = false) {
-  if (reduced.matches) return
-  const x = rect.left + rect.width / 2
-  const y = rect.top + rect.height / 2
-  const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y)))
-  const circle = r => 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'
-  const frames = [
-    { clipPath: circle(rect.width / 2), opacity: .32 },
-    { clipPath: circle(radius), opacity: 1 },
-  ]
-  if (closing) {
-    exit(reader, frames.reverse(), 250, { easing: 'cubic-bezier(.45,0,.7,.4)' })
-    animate(view, { opacity: [.18, 1] }, 250)
-  } else {
-    exit(view, { opacity: [1, 0] }, 230)
-    animate(reader, frames, 300)
-  }
 }
 
 export function updateCount(counter, value) {
@@ -100,7 +61,7 @@ export function atmosphere(sky, feed) {
     schedule()
   })
   function updateDepth(scrollTop) {
-    if (reduced.matches || feed.closest('[inert], [hidden]')) return
+    if (reduced.matches || feed.closest('[hidden]')) return
     const depth = Math.min(18, innerHeight * .03) * Math.sin(scrollTop / 1300)
     sky.style.setProperty('--depth', -depth + 'px')
   }
