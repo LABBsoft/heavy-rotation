@@ -1,5 +1,44 @@
 # Private 2026 submissions
 
+## Edit groups and connections on your Mac
+
+Use Node 24.11+ and a signed-in `fly` CLI with volume listing and SSH access to
+`heavy-rotation`. From the repository root run
+
+```sh
+cd 2026
+npm ci
+fly auth whoami
+npm run connections
+```
+
+Open the full private Terminal link on the same Mac in Safari. Keep one tab open.
+The editor binds to 127.0.0.1 and reads the existing 2026 edition, even when
+unpublished. It sends a temporary Node script over SSH standard input to the
+Machine attached to the single `heavy_rotation_data` volume. It requires Node 24
+and the existing SQLite schema at `/data/heavy-rotation.sqlite` on Fly.
+No deployment, local database copy or new public endpoint is needed.
+Only roster names, IDs, submission positions, group membership, direct grants
+and edition status are used. Drafts stay in memory. Keep the link private.
+
+1. In **Groups**, type a name and click **Create group** or **Rename**. Check members.
+   Members see all submissions in each shared group, including their own.
+2. In **Connections**, choose two people and check each direction independently.
+   Check both for mutual access. Someone without a submission can only receive viewing access.
+3. In **Preview**, choose a viewer to see the draft roster in submission order,
+   assuming publication. Each contributor appears once with every access path.
+   Removing a direct grant can leave access through a group, and vice versa.
+4. **Review changes** checks Fly again and lists individual edits and visibility gains
+   and losses. **Apply to Fly** commits those edits together. Changes to a published
+   edition take effect on subsequent requests. Publication and sessions are unchanged.
+
+If the roster, permissions, publication or target Machine changes, reload and
+review a fresh draft. After a connection failure during Apply, reload to verify
+what committed before retrying. Reload discards local changes. For a browser
+refresh, reopen the original Terminal link. Close the tab and press Control-C
+in Terminal to stop. The separate full-edition curator preview below shows
+all submissions regardless of membership.
+
 ## Preview the unpublished edition on your Mac
 
 From the repository root with Node 24 and the Fly CLI signed in to an account
