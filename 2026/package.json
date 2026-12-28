@@ -7,6 +7,7 @@
     "build": "vite build",
     "preview": "vite preview --port 3000 --host 0.0.0.0 --strictPort",
     "start": "node server.js",
+    "upload": "node upload.js",
     "test": "npm run build && node --test"
   },
   "keywords": [],

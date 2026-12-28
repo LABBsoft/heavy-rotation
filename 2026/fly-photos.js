@@ -57,18 +57,18 @@ export async function remote(dataDir, [action, id, checksum, token]) {
   return result
 }
 
-async function fly(args) {
+export async function fly(args) {
   const { stdout } = await promisify(execFile)('fly', args, { maxBuffer: 32 * 1024 * 1024 })
   return stdout
 }
 
-export async function runFly(args, run = fly) {
+export async function runFly(args, run = fly, { data, root, onProgress } = {}) {
   const [action, ...options] = args
   const { values: { app, machine, manifest, stage } } = parseArgs({ args: options, options: {
     app: { type: 'string' }, machine: { type: 'string' }, manifest: { type: 'string' }, stage: { type: 'string' },
   } })
   if (!/^[a-z0-9][a-z0-9-]+$/.test(app ?? '') || !/^[a-f0-9]+$/.test(machine ?? '') || !stage ||
-      !(action === 'prepare' && manifest || action === 'apply' && manifest === undefined)) {
+      !(action === 'prepare' && (manifest || (data && root)) || action === 'apply' && manifest === undefined)) {
     throw new Error('Usage: node fly-photos.js prepare --manifest FILE | apply (both require --stage DIR --app APP --machine ID)')
   }
   const flags = ['--app', app, '--machine', machine, '--quiet']
@@ -82,7 +82,7 @@ export async function runFly(args, run = fly) {
   if (action === 'prepare') {
     const { preparePhotos } = await import('./prepare-photos.js')
     const inventory = await command('inventory')
-    const report = await preparePhotos({ manifest, inventory, stage,
+    const report = await preparePhotos({ manifest, inventory, stage, data, root, onProgress,
       flyTarget: { app, machine, published: inventory.published } })
     if (!report.job) throw new Error('Missing sources: ' + report.missing.join(', '))
     return { published: inventory.published, ...report }
@@ -108,7 +108,8 @@ export async function runFly(args, run = fly) {
   await put('job.json', token)
   const plan = await command('needed', ...ref, token)
   if (plan.status) return plan
-  for (const file of plan.files) {
+  for (const [index, file] of plan.files.entries()) {
+    onProgress?.(index + 1, plan.files.length, file)
     const info = allowed.get(file)
     if (!info) throw new Error('Unexpected upload path')
     await verifiedFile(dirname(resolve(stage, file)), info)
