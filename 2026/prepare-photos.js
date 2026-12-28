@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
+import { validateFrame } from './portrait-frame.js'
 import { defaultDataDir, openDatabase } from './database.js'
 import { digest, photoFormats, revisionPath } from './photo-storage.js'
 import { readTarget, targetDigest } from './publish-photos.js'
@@ -23,7 +24,7 @@ async function decodeHeic(bytes, dryRun) {
   }
 }
 
-async function prepareImage(bytes, { stage, year, id, revision, single, heic, dryRun }) {
+export async function orientedImage(bytes, heic, dryRun = false) {
   if (!bytes.length) throw new Error('Empty photo file. Check the local copy and sync status.')
   // Some exports keep the HEIC suffix after converting to JPEG, PNG or WebP.
   // HEIF containers have a file type box. Let Sharp sniff other image bytes.
@@ -41,6 +42,13 @@ async function prepareImage(bytes, { stage, year, id, revision, single, heic, dr
     await image.stats()
     return
   }
+  return { oriented: image.autoOrient(), format: useHeic ? 'jpeg' : source.format }
+}
+
+async function prepareImage(bytes, { stage, year, id, revision, single, heic, dryRun }) {
+  const result = await orientedImage(bytes, heic, dryRun)
+  if (dryRun) return
+  const { oriented, format } = result
   const directory = revisionPath(stage, year, id, revision)
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const variants = {}
@@ -52,8 +60,7 @@ async function prepareImage(bytes, { stage, year, id, revision, single, heic, dr
     variants[size] = { file, format, width: info.width, height: info.height, bytes: info.size, checksum: digest(data) }
     return Math.max(info.width, info.height)
   }
-  const oriented = image.autoOrient()
-  const edge = await write('original', oriented.clone(), useHeic ? 'jpeg' : source.format)
+  const edge = await write('original', oriented.clone(), format)
   if (single) variants.original.single = true
   else {
     for (const [size, limit] of [['small', 480], ['medium', 1600]]) {
@@ -116,6 +123,12 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
       }
     }
     validateContributor(entry)
+    for (const photo of entry.photos) {
+      if (flyTarget && !inventory?.portraitFrames && 'frame' in photo) {
+        throw new Error('Update the server before syncing portrait positions')
+      }
+      if (photo.frame != null) validateFrame(photo.frame)
+    }
   }
 
   let edition, targets
@@ -209,7 +222,14 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
     if (!order.length || order.length !== byKey.size || !order.every(key => byKey.has(key))) {
       throw new Error('Order must list every retained photo key once: ' + person)
     }
-    const after = order.map(key => byKey.get(key))
+    // An omitted frame preserves the stored value. Only explicit null resets it.
+    const frames = new Map(entry.photos.map(photo => [photo.key, photo.frame]))
+    const previous = new Map(before.map(photo => [photo.id, photo.frame]))
+    const after = order.map(key => {
+      const { frame: oldFrame, ...photo } = byKey.get(key)
+      const frame = frames.get(key) === undefined ? previous.get(photo.id) : frames.get(key)
+      return frame ? { ...photo, frame } : photo
+    })
     if (addition || edit || JSON.stringify(after) !== JSON.stringify(before)) {
       job.changes.push({ person, expected: targetDigest(target), after, addition, edit, grantTo: addition ? entry.grantTo ?? [] : [] })
     }

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portraits · Heavy Rotation 2026</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090b17;color:#fff9ee;font:16px system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(94vw,460px);padding:22px;text-align:center}
+header{font: bold 12px monospace;letter-spacing:2px;color:#ff8559}
+h1{font-size:30px;letter-spacing:-1px;margin:8px 0 24px}
+nav,section,label{display:flex;align-items:center;gap:10px}
+select,button{font:inherit;border:1px solid #404761;background:#161c31;color:inherit;padding:11px 15px;border-radius:9px}
+button,select,input{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:hover:enabled{border-color:#ff8559}
+select,input,section button{min-width:0;flex:1}
+#save{background:#ff804f;color:#100c16;font-weight:bold}
+#circle{position:relative;overflow:hidden;width:min(100%,42svh);aspect-ratio:1;margin:28px auto 18px;border-radius:50%;outline:2px solid #d3efff;box-shadow:0 0 36px #76baff40;background:#14192b;touch-action:none;cursor:grab}
+#circle:active{cursor:grabbing}
+#circle:focus-visible{outline:4px solid #ff8559}
+img{position:absolute;pointer-events:none}
+p{font-size:14px;color:#bbc5dd}
+label{margin:24px 0;accent-color:#ff804f}
+output{font-variant-numeric:tabular-nums}
+#status{min-height:2.5em;color:#ffb599}
+</style>
+<main>
+  <header>HEAVY ROTATION / 2026</header>
+  <h1>Profile portraits</h1>
+  <nav>
+    <button id="prev" aria-label="Previous contributor">←</button>
+    <select id="people" aria-label="Contributor"></select>
+    <button id="next" aria-label="Next contributor">→</button>
+  </nav>
+  <div id="circle" tabindex="0" aria-label="Drag or use arrow keys to position portrait"><img alt="" draggable="false"></div>
+  <p>Drag or use arrow keys to move. Zoom in for more room.</p>
+  <label>Zoom <input type="range" min="1" max="4" step="0.01" disabled><output>1.00×</output></label>
+  <section>
+    <button id="reset" disabled>Reset</button>
+    <button id="save" disabled>Save position</button>
+  </section>
+  <p id="status" role="status">Loading portraits…</p>
+  <p>Local only · Original photos stay untouched</p>
+</main>
+<script type="module" src="/editor.js"></script>
+</html>

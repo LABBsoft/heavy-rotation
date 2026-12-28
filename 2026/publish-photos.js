@@ -1,3 +1,4 @@
+import { validateFrame } from './portrait-frame.js'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -7,11 +8,12 @@ import { digest, photoFormats, revisionPath, uuidPattern, variantEntries, verifi
 
 export function readTarget(db, year, person) {
   const photos = db.prepare(`
-    SELECT p.id, f.curator_key AS key, f.revision, f.fingerprint, f.variants
-    FROM photos p LEFT JOIN photo_files f USING (id)
+    SELECT p.id, f.curator_key AS key, f.revision, f.fingerprint, f.variants, r.frame
+    FROM photos p LEFT JOIN photo_files f USING (id) LEFT JOIN portrait_frames r USING (id)
     WHERE year = ? AND person_id = ? ORDER BY position
-  `).all(year, person).map(row => ({
+  `).all(year, person).map(({ frame, ...row }) => ({
     ...row, key: row.key ?? row.id, variants: row.variants && JSON.parse(row.variants),
+    ...(frame && { frame: JSON.parse(frame) }),
   }))
   const name = db.prepare('SELECT name FROM people WHERE year = ? AND id = ?').get(year, person)?.name ?? null
   const submission = db.prepare('SELECT position, blurb FROM submissions WHERE year = ? AND person_id = ?')
@@ -41,6 +43,7 @@ function legacyCopies(db, photos) {
 function replacePhotos(db, year, person, photos, legacy) {
   db.prepare('DELETE FROM photos WHERE year = ? AND person_id = ?').run(year, person)
   const insert = db.prepare('INSERT INTO photos VALUES (?, ?, ?, ?, ?, ?)')
+  const frames = db.prepare('INSERT INTO portrait_frames VALUES (?, ?)')
   const files = db.prepare('INSERT INTO photo_files VALUES (?, ?, ?, ?, ?)')
   for (const [position, photo] of photos.entries()) {
     const { id, key, revision, fingerprint, variants } = photo
@@ -52,6 +55,7 @@ function replacePhotos(db, year, person, photos, legacy) {
       if (!image) throw new Error('Unknown legacy photo ' + id)
       insert.run(id, year, person, position, image.mime, Buffer.from(image.bytes, 'base64'))
     }
+    if (photo.frame) frames.run(id, JSON.stringify(photo.frame))
   }
 }
 
@@ -77,6 +81,7 @@ export async function readJob(stage) {
     for (const photo of after) {
       if (!uuidPattern.test(photo.id) || ids.has(photo.id)) throw new Error('Invalid or duplicate photo ID')
       ids.add(photo.id)
+      if (photo.frame !== undefined) validateFrame(photo.frame)
       if (!photo.revision) continue
       revisionPath(stage, job.year, photo.id, photo.revision)
       variantEntries(photo.variants)

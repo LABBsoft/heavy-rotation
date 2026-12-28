@@ -14,6 +14,8 @@ import { convert, parseNote, submissionFolder } from './obsidian.js'
 import { upload } from './upload.js'
 import { rollbackPhotos } from './publish-photos.js'
 import { createServer } from './server.js'
+import { startEditor } from './portraits.js'
+import { positionPortrait } from './portrait-frame.js'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const note = `---
@@ -89,6 +91,66 @@ test('HEIC errors identify the actual file and mislabeled still images decode by
     dryRun()
     assert.deepEqual(await readFile(portrait), bytes)
   }
+})
+
+test('editor restricts local access, orients previews, validates saves and follows profile changes', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'portrait test '))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const folder = join(root, 'photos', 'empty')
+  await mkdir(folder, { recursive: true })
+  const file = join(root, 'empty.md')
+  await writeFile(file, note)
+  const bytes = await sharp({ create: { width: 60, height: 30, channels: 3, background: 'blue' } })
+    .withMetadata({ orientation: 6 }).jpeg().toBuffer()
+  await writeFile(join(folder, 'z.heic'), bytes)
+  await writeFile(join(folder, 'a.jpg'), 'never decoded')
+  const { app, origin, token } = await startEditor(root)
+  t.after(() => app.close())
+  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
+  const headers = { authorization: 'Bearer ' + token, origin }
+  assert.equal((await fetch(origin + '/people')).status, 403)
+  assert.equal((await app.inject({ url: '/people', headers: { ...headers, host: 'example.com' } })).statusCode, 403)
+  assert.equal((await fetch(origin + '/preview/a.jpg', { headers })).status, 404)
+  const preview = await fetch(origin + '/preview/empty', { headers })
+  assert.equal(preview.headers.get('cache-control'), 'no-store')
+  const meta = await sharp(Buffer.from(await preview.arrayBuffer())).metadata()
+  assert.deepEqual([meta.width, meta.height, meta.orientation], [30, 60, undefined])
+  const save = (frame, from = origin) => fetch(origin + '/position/empty', {
+    method: 'POST', headers: { ...headers, origin: from, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ frame }),
+  })
+  const frame = { x: .25, y: .75, zoom: 2 }
+  assert.equal((await save(frame, 'https://example.org')).status, 403)
+  for (const invalid of [{ ...frame, zoom: 5 }, { ...frame, y: -1 }, { ...frame, x: '0' }, {}]) {
+    assert.equal((await save(invalid)).status, 400)
+  }
+  assert.equal((await save(frame)).status, 204)
+  assert.deepEqual((await convert(root)).contributors[0].photos[0].frame, frame)
+  const image = { naturalWidth: 30, naturalHeight: 60, style: {} }
+  positionPortrait(image, frame)
+  assert.deepEqual(image.style, { width: '200%', height: '400%', left: '-25%', top: '-225%' })
+  await writeFile(file, note.replace('z.heic', 'a.jpg'))
+  assert.equal((await convert(root)).contributors[0].photos[0].frame, undefined)
+  assert.equal((await save(null)).status, 404)
+  assert.deepEqual(await readFile(join(folder, 'z.heic')), bytes)
+  // Substitute a 90° irot property for colr in our synthetic 64×48 HEIC.
+  // Adjust enclosing box lengths, iloc payload offset and ipma property order.
+  const heic = await readFile(join(here, 'fixtures/synthetic.heic'))
+  for (const box of ['meta', 'iprp', 'ipco']) {
+    const start = heic.indexOf(box) - 4
+    heic.writeUInt32BE(heic.readUInt32BE(start) - 10, start)
+  }
+  heic.writeUInt32BE(heic.indexOf('mdat') + 4 - 10, heic.indexOf('iloc') + 16)
+  heic.set([0x81, 3, 5, 0x84, 0x82], heic.indexOf('ipma') + 15)
+  const at = heic.indexOf('colr') - 4
+  const rotated = Buffer.concat([heic.subarray(0, at), Buffer.from('0000000969726f7401', 'hex'), heic.subarray(at + 19)])
+  await writeFile(join(folder, 'z.heic'), rotated)
+  await writeFile(file, note)
+  const oriented = await fetch(origin + '/preview/empty', { headers })
+  const info = await sharp(Buffer.from(await oriented.arrayBuffer())).metadata()
+  assert.deepEqual([info.width, info.height], [48, 64])
+  await writeFile(join(root, 'portrait-positions.json'), '[]')
+  await assert.rejects(convert(root), /Invalid portrait/)
 })
 
 test('private folder through simulated Fly SFTP, interrupted retry, authorized roster, edits and rollback', async t => {
@@ -194,13 +256,44 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   assert.equal(added.photoDetails[0].width, 64)
   assert.equal((await app.inject({ url: added.photos[0], headers })).headers['content-type'], 'image/jpeg')
   assert.deepEqual((await fly('prepare', 'same')).affected, [])
+  const editor = await startEditor(root)
+  t.after(() => editor.app.close())
+  const auth = { authorization: 'Bearer ' + editor.token, origin: editor.origin }
+  const preview = await fetch(editor.origin + '/preview/empty', { headers: auth })
+  assert.equal((await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).width, 64)
+  const frame = { x: 0, y: .8, zoom: 2.5 }
+  async function sync(value, stage) {
+    const response = await fetch(editor.origin + '/position/empty', {
+      method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ frame: value }),
+    })
+    assert.equal(response.status, 204)
+    await writeFile(manifest, JSON.stringify(await convert(year)))
+    const report = await fly('prepare', stage)
+    assert.deepEqual(report.affected, ['empty'])
+    assert.equal(report.unchanged.length, 3)
+    assert.deepEqual(await readdir(join(root, stage)), ['job.json'])
+    assert.equal((await fly('apply', stage)).transferred, 0)
+    assert.equal(transfers, 4)
+    return report.job
+  }
+  await sync(frame, 'framed')
+  const framed = (await roster())[2]
+  assert.deepEqual(framed.photoDetails[0].frame, frame)
+  assert.deepEqual(framed.photoDetails.slice(1), added.photoDetails.slice(1))
+  assert.deepEqual((await fly('prepare', 'repeated')).affected, [])
+  const reset = await sync(null, 'reset')
+  assert.deepEqual((await roster())[2], added)
+  assert.equal(await rollbackPhotos({ dataDir, id: reset }), 'rolled back')
+  assert.deepEqual((await roster())[2], framed)
   record.submission.favourites[0].note = 'Edited'
   await writeFile(manifest, JSON.stringify({ year: 2026, contributors: [record] }))
   const edit = await fly('prepare', 'edit')
   assert.equal((await fly('apply', 'edit')).transferred, 0)
   assert.equal((await roster())[2].favourites[0][3], 'Edited')
+  assert.deepEqual((await roster())[2].photoDetails[0].frame, frame)
   assert.equal(await rollbackPhotos({ dataDir, id: edit.job }), 'rolled back')
-  assert.deepEqual((await roster())[2], added)
+  assert.deepEqual((await roster())[2], framed)
   record.order.pop()
   record.photos.pop()
   await writeFile(manifest, JSON.stringify({ year: 2026, contributors: [record] }))

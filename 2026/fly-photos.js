@@ -20,7 +20,7 @@ function inventory(dataDir) {
       UNION SELECT person_id FROM photo_target_versions WHERE year = 2026
     `).all()
       .map(({ id: person }) => ({ person, target: readTarget(db, 2026, person) }))
-    return { edition: Boolean(edition), published: Boolean(edition?.published), targets }
+    return { edition: Boolean(edition), published: Boolean(edition?.published), portraitFrames: true, targets }
   } finally {
     db.close()
   }

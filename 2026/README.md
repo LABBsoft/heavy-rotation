@@ -4,6 +4,8 @@ Develop and test locally. Push tested checkpoints to GitHub so you can switch ma
 
 ## Local development
 
+For circular profile photos, see [Position circular portraits on macOS](../docs/2026-curator.md#position-circular-portraits-on-macos). Run `npm run portraits` to edit locally and `npm run upload` to sync after updating the server.
+
 Use Node.js 24 LTS and run these commands from `2026/`.
 
 ```sh

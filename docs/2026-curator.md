@@ -2,6 +2,36 @@
 
 Run the commands below in PowerShell from the repository's `2026` package. Use Node 24.11+ and `npm ci` including dev dependencies. Keep the vault, manifests, stages, database, backups and console output outside Git, Vite and any public share. Use a private directory with restricted permissions. All example names are fictional.
 
+## Position circular portraits on macOS
+
+From the repository root, use Node 24.11+ with development dependencies. If you already use `npm run upload` on this Mac, the editor reads its remembered folder.
+
+```sh
+cd 2026
+npm ci
+npm run portraits
+```
+
+To choose a different folder, substitute your private path below. Use the folder containing the contributor notes and `photos/` or its parent containing `2026/`. This override does not change the remembered upload folder.
+
+```sh
+npm run portraits -- --folder "$HOME/Documents/Private Vault/2026"
+```
+
+Open the complete private link printed in Terminal on the same Mac. Keep the link private and use one editor at a time. Choose a contributor with the menu or arrows. The editor previews the still selected under **Profile photo**, using the uploader's orientation and HEIC handling. Zoom from 1× to 4×, then drag or focus the circle and use the arrow keys. Movement stops where an edge would enter the circle. Click **Save position** for each contributor. To restore the default, click **Reset** then **Save position**. Stop the editor with Control-C.
+
+The editor listens on 127.0.0.1 and works offline. It writes only `portrait-positions.json` beside the notes. Keep this file private and back it up with the vault. Each entry uses the contributor ID and filename-derived photo key. The x and y values range from 0 to 1 across the available movement, with 0.5 centered. A reset stores an explicit null. Missing entries preserve existing server positions and new portraits start centered. Replacing a photo under the same filename retains its framing. Review it after replacement. The constellation and reader locator use these positions. The gallery, rectangular profile cards, downloads and full-size views are unchanged.
+
+**Before the first sync**, finish any pending uploads and update the server image from this revision using the approved deployment process. Startup creates the SQLite table automatically. The viewer, API and remote upload helper all need the update. Editing locally requires no deployment. Run a fresh upload from `2026/` after the update, using the same folder as the editor.
+
+```sh
+npm run upload
+# Or, if you supplied the path above
+npm run upload -- --folder "$HOME/Documents/Private Vault/2026"
+```
+
+Review all affected contributors before confirming. The normal upload includes any other pending changes in the folder. With unchanged source files and encoder settings, a position-only change sends just the job metadata. The local dry run still validates every photo. Reload the viewer after syncing.
+
 ## Routine uploads
 
 After installing dependencies, sign in with `fly auth login` if needed. The deployed Machine must already include the Fly helper and publisher described below. From the repository's `2026` directory run:

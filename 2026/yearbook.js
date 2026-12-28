@@ -1,5 +1,6 @@
 import { atmosphere, enterView, finishTransition, reduced, updateCount } from './motion.js'
 import { portraitLayout } from './constellation.js'
+import { positionPortrait } from './portrait-frame.js'
 
 import { galleryPhotos, photoViewer } from './photo-viewer.js'
 
@@ -80,7 +81,15 @@ function layoutMap() {
 new ResizeObserver(layoutMap).observe(field)
 
 function avatar(person) {
-  if (person.photos.length) return portrait(person.photoDetails[0].small)
+  if (person.photos.length) {
+    const profile = person.photoDetails[0]
+    const circle = document.createElement('div')
+    circle.className = 'avatar'
+    const image = portrait(profile.small)
+    image.onload = () => positionPortrait(image, profile.frame)
+    circle.append(image)
+    return circle
+  }
   const initials = document.createElement('div')
   initials.className = 'initials'
   initials.setAttribute('aria-hidden', 'true')

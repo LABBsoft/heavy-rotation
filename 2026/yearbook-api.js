@@ -94,7 +94,7 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
     SELECT title, kind, credit, note FROM favourites WHERE year = ? AND person_id = ? ORDER BY position
   `)
   const photos = db.prepare(`
-    SELECT id, variants FROM photos LEFT JOIN photo_files USING (id)
+    SELECT id, variants, frame FROM photos LEFT JOIN photo_files USING (id) LEFT JOIN portrait_frames USING (id)
     WHERE year = ? AND person_id = ? ORDER BY position
   `)
 
@@ -153,12 +153,13 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
           favourites: favourites.all(year, id).map(({ title, kind, credit, note }) =>
             credit || note ? [title, kind, credit, note] : [title, kind]),
           photos: images.map(({ id }) => '/api/photos/' + id),
-          photoDetails: images.map(({ id, variants }, position) => {
+          photoDetails: images.map(({ id, variants, frame }, position) => {
             const files = variants && JSON.parse(variants)
             const url = '/api/photos/' + id
             const original = files?.original
             return {
               id, position, role: position === 0 ? 'profile' : 'gallery',
+              ...(position === 0 && frame && { frame: JSON.parse(frame) }),
               width: original?.width ?? null, height: original?.height ?? null,
               hasHiRes: Boolean(files && hasHiRes(files)),
               small: url + '/small', medium: url + '/medium',

@@ -54,6 +54,10 @@ export function openDatabase(dataDir) {
         UNIQUE (year, person_id, position),
         FOREIGN KEY (year, person_id) REFERENCES submissions ON DELETE CASCADE
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS portrait_frames (
+        id TEXT PRIMARY KEY REFERENCES photos ON DELETE CASCADE,
+        frame TEXT NOT NULL
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS photo_files (
         id TEXT PRIMARY KEY REFERENCES photos ON DELETE CASCADE,
         curator_key TEXT NOT NULL,

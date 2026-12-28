@@ -1,4 +1,6 @@
-import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
+import { lstat, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { validateFrame } from './portrait-frame.js'
 import { basename, join, relative, isAbsolute, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -76,7 +78,40 @@ async function checkPath(path, directory = false) {
   if (directory ? !stat.isDirectory() : !stat.isFile()) throw new Error('Unexpected path or symbolic link: ' + path)
 }
 
+const sidecar = 'portrait-positions.json'
+
+async function positions(root) {
+  const path = join(root, sidecar)
+  try {
+    await checkPath(path)
+  } catch (error) {
+    if (error.code === 'ENOENT') return {}
+    throw error
+  }
+  const entries = JSON.parse(await readFile(path, 'utf8'))
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries)) throw new Error('Invalid ' + sidecar)
+  for (const [key, frame] of Object.entries(entries)) {
+    if (!/^[a-z0-9][a-z0-9-]{0,63}\/p-[a-f0-9]{32}$/.test(key)) throw new Error('Invalid key in ' + sidecar)
+    if (frame !== null) validateFrame(frame)
+  }
+  return entries
+}
+
+export async function savePosition(root, person, key, frame) {
+  if (frame !== null) validateFrame(frame)
+  const entries = await positions(root)
+  entries[person + '/' + key] = frame
+  const temp = join(root, '.' + randomUUID() + '.tmp')
+  try {
+    await writeFile(temp, JSON.stringify(entries, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+    await rename(temp, join(root, sidecar))
+  } finally {
+    await rm(temp, { force: true })
+  }
+}
+
 export async function convert(root, report = () => {}) {
+  const frames = await positions(root)
   await checkPath(join(root, 'photos'), true)
   const template = /^~~\s*Obsidian[ _]Submission[ _]Template\.md$/i
   const notes = (await readdir(root)).filter(file => /\.md$/i.test(file) && !template.test(file)).sort()
@@ -112,6 +147,8 @@ export async function convert(root, report = () => {}) {
       const photos = [profile, ...files.filter(name => name !== profile)].map(name => ({
         key: 'p-' + digest(name).slice(0, 32), source: prefix + name,
       }))
+      const key = person + '/' + photos[0].key
+      if (Object.hasOwn(frames, key)) photos[0].frame = frames[key]
       contributors.push({ person, submission, updateSubmission: true, photos, order: photos.map(photo => photo.key) })
     } catch (error) {
       throw new Error(file + ': ' + error.message)
