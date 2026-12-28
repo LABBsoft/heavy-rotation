@@ -14,9 +14,22 @@ export function frameSize(width, height, zoom) {
 }
 
 export function positionPortrait(image, frame = centered) {
-  const { w, h } = frameSize(image.naturalWidth, image.naturalHeight, frame.zoom)
+  // Cover a zoomed square using the actual decoded photo. Align both the
+  // square and its contents at the same normalized point so the crop never
+  // depends on load timing or dimensions left over from the previous photo.
+  const size = frame.zoom * 100 + '%'
+  const overflow = (1 - frame.zoom) * 100
   Object.assign(image.style, {
-    width: w * 100 + '%', height: h * 100 + '%',
-    left: (1 - w) * frame.x * 100 + '%', top: (1 - h) * frame.y * 100 + '%',
+    width: size, height: size,
+    left: overflow * frame.x + '%', top: overflow * frame.y + '%',
+    objectFit: 'cover', objectPosition: frame.x * 100 + '% ' + frame.y * 100 + '%',
   })
+}
+
+export function avatarImage(profile) {
+  const image = document.createElement('img')
+  image.alt = ''
+  positionPortrait(image, profile.frame)
+  image.src = profile.small
+  return image
 }

@@ -1,6 +1,6 @@
 import { atmosphere, enterView, finishTransition, reduced, updateCount } from './motion.js'
 import { portraitLayout } from './constellation.js'
-import { positionPortrait } from './portrait-frame.js'
+import { avatarImage } from './portrait-frame.js'
 
 import { galleryPhotos, photoViewer } from './photo-viewer.js'
 
@@ -85,9 +85,7 @@ function avatar(person) {
     const profile = person.photoDetails[0]
     const circle = document.createElement('div')
     circle.className = 'avatar'
-    const image = portrait(profile.small)
-    image.onload = () => positionPortrait(image, profile.frame)
-    circle.append(image)
+    circle.append(avatarImage(profile))
     return circle
   }
   const initials = document.createElement('div')

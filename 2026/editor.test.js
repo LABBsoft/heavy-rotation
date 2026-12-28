@@ -14,7 +14,19 @@ test('portrait shortcuts follow button boundaries and discard prompts, leaving e
   }
   const people = element('#people')
   people.add = () => {}
-  Object.assign(element('img'), { style: {}, naturalWidth: 100, naturalHeight: 100, decode() {} })
+  // The reused element still reports the previous landscape photo when the
+  // second decode resolves. A later interaction must not change proportions.
+  const image = Object.assign(element('img'), { style: {}, naturalWidth: 160, naturalHeight: 80, decode() {} })
+  const firstVisible = []
+  let hidden = true
+  Object.defineProperty(image, 'hidden', {
+    get: () => hidden,
+    set(value) {
+      hidden = value
+      if (!value) firstVisible.push({ ...image.style })
+    },
+  })
+  const saved = { x: .25, y: .75, zoom: 1.5 }
   const previews = []
   const globals = {
     document: { querySelector: element },
@@ -26,7 +38,7 @@ test('portrait shortcuts follow button boundaries and discard prompts, leaving e
       assert.equal(options.cache, 'no-store')
       if (path === '/people') return Response.json([{ person: 'a', name: 'Alex' }, { person: 'b', name: 'Bea' }])
       previews.push(path)
-      return new Response('preview', { headers: { 'X-Portrait-Frame': 'null', 'X-Portrait-Version': 'test' } })
+      return new Response('preview', { headers: { 'X-Portrait-Frame': path === '/preview/a' ? 'null' : JSON.stringify(saved), 'X-Portrait-Version': 'test' } })
     },
   }
   for (const [name, value] of Object.entries(globals)) {
@@ -54,6 +66,18 @@ test('portrait shortcuts follow button boundaries and discard prompts, leaving e
   assert.equal(await press('ArrowRight', undefined, { metaKey: true }), false)
   assert.equal(await press('ArrowRight'), true)
   assert.equal(people.selectedIndex, 1)
+  assert.equal(firstVisible.length, 2)
+  assert.equal(firstVisible[0].objectFit, 'cover')
+  assert.equal(firstVisible[0].objectPosition, '50% 50%')
+  const firstDraw = firstVisible[1]
+  assert.equal(firstDraw.objectFit, 'cover')
+  assert.equal(firstDraw.objectPosition, '25% 75%')
+  assert.equal(element('#save').disabled, true)
+  assert.equal(element('input').value, saved.zoom)
+  Object.assign(image, { naturalWidth: 80, naturalHeight: 160 })
+  element('input').valueAsNumber = saved.zoom
+  element('input').oninput()
+  assert.deepEqual(image.style, firstDraw)
   assert.equal(await press('ArrowRight'), false)
   element('input').valueAsNumber = 2
   element('input').oninput()

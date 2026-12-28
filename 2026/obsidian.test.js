@@ -132,7 +132,9 @@ test('editor restricts local access, orients previews, validates saves and follo
   assert.deepEqual((await convert(root)).contributors[0].photos[0].frame, frame)
   const image = { naturalWidth: 30, naturalHeight: 60, style: {} }
   positionPortrait(image, frame)
-  assert.deepEqual(image.style, { width: '200%', height: '400%', left: '-25%', top: '-225%' })
+  assert.deepEqual(image.style, {
+    width: '200%', height: '200%', left: '-25%', top: '-75%', objectFit: 'cover', objectPosition: '25% 75%',
+  })
   await writeFile(file, note.replace('z.heic', 'a.jpg'))
   assert.equal((await convert(root)).contributors[0].photos[0].frame, undefined)
   assert.equal((await save(null)).status, 409)
