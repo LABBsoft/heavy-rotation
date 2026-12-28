@@ -11,6 +11,7 @@ import { openDatabase } from './database.js'
 import { remote, runFly } from './fly-photos.js'
 import { importEdition } from './import.js'
 import { convert, parseNote, submissionFolder } from './obsidian.js'
+import { upload } from './upload.js'
 import { rollbackPhotos } from './publish-photos.js'
 import { createServer } from './server.js'
 
@@ -204,4 +205,68 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   record.photos.pop()
   await writeFile(manifest, JSON.stringify({ year: 2026, contributors: [record] }))
   await assert.rejects(fly('prepare', 'partial'), /every retained photo/)
+})
+
+test('repeatable upload remembers the folder, checks capacity, confirms, resumes and skips unchanged data', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'upload test '))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const home = join(root, 'settings')
+  const dataDir = join(root, 'data')
+  const year = join(root, '2026')
+  const folder = join(year, 'photos', 'empty')
+  await mkdir(folder, { recursive: true })
+  await mkdir(dataDir)
+  openDatabase(dataDir).close()
+  await writeFile(join(year, 'empty.md'), note)
+  await copyFile(join(here, 'fixtures/synthetic.heic'), join(folder, 'z.heic'))
+  let attached = 1, available = 100, calls = 0, puts = 0, interrupt = true
+  const logs = []
+  async function run(args) {
+    calls++
+    assert.equal(args[args.indexOf('--app') + 1], 'heavy-rotation')
+    if (args[0] === 'volumes') return JSON.stringify(Array(attached).fill({
+      name: 'heavy_rotation_data', attached_machine_id: 'abc123',
+    }))
+    assert.equal(args[args.indexOf('--machine') + 1], 'abc123')
+    if (args.at(-1) === 'df -Pk /data') return '/dev/vdb 1000000 100 ' + available + ' 5% /data\n'
+    if (args[1] === 'console') return 'HR:' + JSON.stringify(await remote(dataDir, args.at(-1).split(' ').slice(3)))
+    puts++
+    if (interrupt && args.at(-1).includes('/photos/')) throw new Error('interrupted')
+    await copyFile(args.at(-2), join(dataDir, args.at(-1).slice('/data/'.length)), constants.COPYFILE_EXCL)
+  }
+  const cli = (args, ...answers) => upload(args, { run, home, log: line => logs.push(line),
+    ask: async () => {
+      assert.ok(answers.length, 'unexpected prompt')
+      return answers.shift()
+    },
+  })
+  await cli(['--dry-run', '--folder', root])
+  assert.equal(calls, 0)
+  await assert.rejects(cli([], root), /Insufficient free space/)
+  available = 900000
+  attached = 2
+  await assert.rejects(cli([]), /one attached/)
+  attached = 1
+  await cli([], '')
+  assert.equal(puts, 0)
+  await assert.rejects(cli([], 'yes'), /interrupted/)
+  const id = logs.find(line => line.includes('--resume')).split(' ').at(-1)
+  interrupt = false
+  await cli(['--resume', id], 'y')
+  assert.match(logs.at(-1), /applied/)
+  const before = puts
+  await cli([])
+  assert.match(logs.at(-1), /Already up to date/)
+  assert.equal(puts, before)
+  await writeFile(join(year, 'empty.md'), note.replace('First.', 'Revised.'))
+  await cli([], 'y')
+  assert.equal(puts, before + 1)
+  const db = openDatabase(dataDir)
+  try {
+    assert.match(db.prepare('SELECT blurb FROM submissions').get().blurb, /Revised/)
+    assert.equal(db.prepare('SELECT published FROM editions').get().published, 0)
+    assert.equal(db.prepare('SELECT count(*) AS n FROM grants').get().n, 0)
+  } finally {
+    db.close()
+  }
 })

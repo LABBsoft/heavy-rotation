@@ -2,6 +2,25 @@
 
 Run the commands below in PowerShell from the repository's `2026` package. Use Node 24.11+ and `npm ci` including dev dependencies. Keep the vault, manifests, stages, database, backups and console output outside Git, Vite and any public share. Use a private directory with restricted permissions. All example names are fictional.
 
+## Routine uploads
+
+After installing dependencies, sign in with `fly auth login` if needed. The deployed Machine must already include the Fly helper and publisher described below. From the repository's `2026` directory run:
+
+```powershell
+npm run upload
+```
+
+Enter the private parent or submissions folder at the first prompt. Repeat the same command after edits. It remembers the resolved directory, reads the latest notes and photos, builds the manifest in memory, finds the Machine attached to `heavy_rotation_data` on `heavy-rotation`, and prepares only changes. Existing JSON exports are ignored. It checks free space on `/data` against twice the stage size plus 64 MiB of headroom. This is an estimate. It never resizes storage.
+
+Review the listed contributors, stage and publication status before typing `y`. Enter cancels. Fly inventory and capacity checks are read-only. No submissions are sent before confirmation. Unchanged runs skip upload. This command never deploys, issues invitations, changes access or publishes. A new edition starts unpublished without an audience. On an already published edition, changes become visible to authorized viewers on commit.
+
+- To switch folders, use `npm run upload -- --folder "D:\Private\Vault"`.
+- To validate locally without Fly or saving settings, use `npm run upload -- --dry-run`.
+- To retry an interrupted upload, use the printed `npm run upload -- --resume STAGE_ID` command. This reuses the previously reviewed files. Run a normal upload for newer edits or if the target changed.
+- The path setting and local stages are kept under `~/.heavy-rotation/2026/`. Keep this location private. Retain stages through verification and remove obsolete stages when no longer needed. The remote inbox also uses storage. The command never deletes prior revisions.
+
+The remaining sections cover the submission format and manual workflow for separate manifests or local rehearsals.
+
 ## Arrange the vault
 
 Copy the [submission template](Obsidian%20Submission%20Template.md) once per contributor.
