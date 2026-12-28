@@ -306,7 +306,7 @@ function artworkPlaceholder(title, category) {
 function card(person) {
   const article = document.createElement('article')
   article.innerHTML = `<div class="profile">
-    <button class="portrait"></button>
+    <div class="portrait-column"><button class="portrait"></button></div>
     <h3></h3>
     <div class="label">Favourites</div>
     <ol></ol>
@@ -345,7 +345,7 @@ function card(person) {
   }
   article.querySelector('.label').hidden = ranking.hidden = !person.favourites.length
   if (!person.photos.length) {
-    article.querySelector('.portrait').remove()
+    article.querySelector('.portrait-column').remove()
     return article
   }
   const [profile, ...gallery] = person.photoDetails

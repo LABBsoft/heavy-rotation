@@ -121,7 +121,7 @@ article:last-child{min-height:calc(100dvh - 69px)}
 .paged article{flex:0 0 100%;min-width:0;max-width:none;min-height:0;height:100%;margin:0;padding-inline:4vw;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden auto;overscroll-behavior-y:contain;scrollbar-width:thin}
 .paged .profile{max-width:910px;margin-inline:auto}
 .profile{display:grid;grid-template-columns:40% 1fr;column-gap:5%;padding:clamp(16px,2vw,42px);background:#090a14ed;border:1px solid #fff4;border-radius:18px;user-select:text}
-.portrait{position:relative;grid-row:1/5;min-height:300px}
+.portrait{position:relative;width:100%;min-height:0;aspect-ratio:1}
 .portrait img,.gallery img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px}
 .portrait,.gallery button{cursor:zoom-in;border-radius:8px;background:#fff1}
 .portrait:hover,.gallery button:hover{outline:1px solid var(--tint)}
@@ -174,7 +174,9 @@ li:nth-child(-n+3):before{align-self:center;padding:0 0 18px}
 .pick-note{font:400 14px/1.48 system-ui;letter-spacing:0;color:#dedde4;white-space:pre-wrap;margin-top:6px}
 @media(min-width:761px){
  .profile{grid-template-columns:35% minmax(0,1fr);grid-template-rows:auto auto auto 1fr}
- .portrait{position:sticky;top:24px;align-self:start;aspect-ratio:4/5;min-height:0;width:100%}
+ /* End the sticky containing block above the full-width gallery. */
+ .portrait-column{grid-row:1/5}
+ .portrait{position:sticky;top:24px;aspect-ratio:4/5}
 }
 @media(max-width:760px){
  header{top:2vh}footer{bottom:2vh}
@@ -184,7 +186,6 @@ li:nth-child(-n+3):before{align-self:center;padding:0 0 18px}
  .member :is(img,.initials){width:clamp(54px,15vw,70px)}
  .member span{font-size:10px}
  .profile{grid-template-columns:33% 1fr;align-items:center;column-gap:4%}
- .portrait{grid-row:1;min-height:0;aspect-ratio:1;width:100%}
  h3{font-size:32px}
  .profile p{font-size:14px;margin:0}
  .blurb{grid-column:1/-1;margin-top:16px}
