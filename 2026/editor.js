@@ -4,17 +4,18 @@ const $ = selector => document.querySelector(selector)
 const people = $('#people'), circle = $('#circle'), image = $('img')
 const zoom = $('input'), status = $('#status'), save = $('#save'), reset = $('#reset')
 const token = location.hash.slice(1)
-let roster, index, frame, drag, dirty = false
+const refresh = $('#refresh')
+let roster, index, frame, version, drag, legacy = false, dirty = false
 
 async function request(path, body) {
   const headers = { Authorization: 'Bearer ' + token }
-  const options = { headers }
+  const options = { headers, cache: 'no-store' }
   if (body) {
     headers['Content-Type'] = 'application/json'
     Object.assign(options, { method: 'POST', body: JSON.stringify(body) })
   }
   const response = await fetch(path, options)
-  if (!response.ok) throw new Error('Request failed')
+  if (!response.ok) throw new Error('Request failed', { cause: response.status })
   return response
 }
 
@@ -29,10 +30,11 @@ function render(message = 'Unsaved changes') {
 
 function lock(locked) {
   people.disabled = locked
+  refresh.disabled = locked
   $('#prev').disabled = locked || index === 0
   $('#next').disabled = locked || index === roster.length - 1
   zoom.disabled = reset.disabled = locked || image.hidden
-  save.disabled = locked || !dirty
+  save.disabled = locked || image.hidden || !(dirty || legacy)
   drag = null
 }
 
@@ -55,20 +57,33 @@ async function select(next) {
     } finally {
       URL.revokeObjectURL(image.src)
     }
-    frame = { ...(row.frame ?? centered) }
-    render(row.frame ? 'Saved position' : 'Centered')
+    version = response.headers.get('X-Portrait-Version')
+    const saved = JSON.parse(response.headers.get('X-Portrait-Frame'))
+    frame = { ...(saved ?? centered) }
+    legacy = response.headers.has('X-Portrait-Legacy')
+    render(legacy ? 'Older position. Check the photo, then save to confirm.' : saved ? 'Saved position' : 'Centered')
     image.hidden = false
     dirty = false
   } catch {
-    status.textContent = 'Cannot load portrait. Check the file and reopen the editor.'
+    status.textContent = 'Cannot load portrait. Check the note and photo, then refresh.'
   } finally {
     lock(false)
   }
 }
 
 people.onchange = () => select(people.selectedIndex)
+refresh.onclick = () => select(index)
 $('#prev').onclick = () => select(index - 1)
 $('#next').onclick = () => select(index + 1)
+window.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.defaultPrevented ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ||
+      event.target.isContentEditable || event.target.closest('input, select, textarea, #circle, [role="slider"], [role="textbox"]')) return
+  const button = event.key === 'ArrowLeft' ? $('#prev') : $('#next')
+  if (!roster || button.disabled || event.repeat) return
+  event.preventDefault()
+  button.click()
+})
 window.onbeforeunload = event => {
   if (dirty) {
     event.preventDefault()
@@ -114,12 +129,15 @@ save.onclick = async () => {
   const row = roster[index]
   const value = frame.zoom === 1 && frame.x === .5 && frame.y === .5 ? null : { ...frame }
   try {
-    await request('/position/' + row.person, { frame: value })
-    row.frame = value
+    const response = await request('/position/' + row.person, { frame: value, version })
+    version = response.headers.get('X-Portrait-Version')
+    legacy = false
     dirty = false
     status.textContent = 'Saved locally'
-  } catch {
-    status.textContent = 'Save failed. Check for changes on disk and reopen the editor.'
+  } catch (error) {
+    status.textContent = error.cause === 409
+      ? 'Portrait or position changed on disk. Your edits are unsaved. Refresh to load the latest photo.'
+      : 'Save failed. Check the note and photo, then try again.'
   } finally {
     lock(false)
   }

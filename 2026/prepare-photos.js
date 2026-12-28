@@ -173,6 +173,7 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
       if (target.submission && (changed || target.submission.blurb !== next.blurb)) edit = next
     }
     const byKey = new Map(before.map(photo => [photo.key, photo]))
+    const frames = new Map()
     for (const photo of entry.photos) {
       current++
       onProgress?.(current, total, photo.source)
@@ -193,8 +194,16 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
         continue
       }
       const heic = /\.hei[cf]$/i.test(photo.source)
-      const fingerprint = digest(settings + (heic ? ':heic-v1' : '') + ':' + digest(bytes))
+      const hash = digest(bytes)
+      const fingerprint = digest(settings + (heic ? ':heic-v1' : '') + ':' + hash)
       const status = !old ? 'new' : old.fingerprint === fingerprint ? 'unchanged' : 'changed'
+      // A replacement must not reuse a crop from different image bytes.
+      if (photo.frameHash) frames.set(photo.key, photo.frameHash === hash ? photo.frame : null)
+      else if (status === 'changed' && entry.updateSubmission) {
+        if (photo.frame) throw new Error('Older position on changed photo. Review and save in npm run portraits: ' + person)
+        frames.set(photo.key, null)
+      }
+      else frames.set(photo.key, photo.frame)
       report[status].push(label)
       if (status === 'unchanged') continue
       const id = old?.id ?? randomUUID()
@@ -222,8 +231,7 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
     if (!order.length || order.length !== byKey.size || !order.every(key => byKey.has(key))) {
       throw new Error('Order must list every retained photo key once: ' + person)
     }
-    // An omitted frame preserves the stored value. Only explicit null resets it.
-    const frames = new Map(entry.photos.map(photo => [photo.key, photo.frame]))
+    // Preserve omitted positions on unchanged files, including gallery photos.
     const previous = new Map(before.map(photo => [photo.id, photo.frame]))
     const after = order.map(key => {
       const { frame: oldFrame, ...photo } = byKey.get(key)

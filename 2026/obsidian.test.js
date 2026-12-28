@@ -115,23 +115,38 @@ test('editor restricts local access, orients previews, validates saves and follo
   assert.equal(preview.headers.get('cache-control'), 'no-store')
   const meta = await sharp(Buffer.from(await preview.arrayBuffer())).metadata()
   assert.deepEqual([meta.width, meta.height, meta.orientation], [30, 60, undefined])
+  let version = preview.headers.get('x-portrait-version')
   const save = (frame, from = origin) => fetch(origin + '/position/empty', {
     method: 'POST', headers: { ...headers, origin: from, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ frame }),
+    body: JSON.stringify({ frame, version }),
   })
   const frame = { x: .25, y: .75, zoom: 2 }
   assert.equal((await save(frame, 'https://example.org')).status, 403)
   for (const invalid of [{ ...frame, zoom: 5 }, { ...frame, y: -1 }, { ...frame, x: '0' }, {}]) {
     assert.equal((await save(invalid)).status, 400)
   }
-  assert.equal((await save(frame)).status, 204)
+  const saved = await save(frame)
+  assert.equal(saved.status, 204)
+  assert.equal((await save(null)).status, 409)
+  version = saved.headers.get('x-portrait-version')
   assert.deepEqual((await convert(root)).contributors[0].photos[0].frame, frame)
   const image = { naturalWidth: 30, naturalHeight: 60, style: {} }
   positionPortrait(image, frame)
   assert.deepEqual(image.style, { width: '200%', height: '400%', left: '-25%', top: '-225%' })
   await writeFile(file, note.replace('z.heic', 'a.jpg'))
   assert.equal((await convert(root)).contributors[0].photos[0].frame, undefined)
-  assert.equal((await save(null)).status, 404)
+  assert.equal((await save(null)).status, 409)
+  await writeFile(join(folder, 'a.jpg'), bytes)
+  const switched = await fetch(origin + '/preview/empty', { headers })
+  assert.equal(switched.status, 200)
+  assert.equal(switched.headers.get('x-portrait-frame'), 'null')
+  assert.notEqual(switched.headers.get('x-portrait-version'), version)
+  version = switched.headers.get('x-portrait-version')
+  assert.equal((await save(frame)).status, 204)
+  await writeFile(file, note)
+  const restored = await fetch(origin + '/preview/empty', { headers })
+  assert.deepEqual(JSON.parse(restored.headers.get('x-portrait-frame')), frame)
+  version = restored.headers.get('x-portrait-version')
   assert.deepEqual(await readFile(join(folder, 'z.heic')), bytes)
   // Substitute a 90° irot property for colr in our synthetic 64×48 HEIC.
   // Adjust enclosing box lengths, iloc payload offset and ipma property order.
@@ -145,8 +160,11 @@ test('editor restricts local access, orients previews, validates saves and follo
   const at = heic.indexOf('colr') - 4
   const rotated = Buffer.concat([heic.subarray(0, at), Buffer.from('0000000969726f7401', 'hex'), heic.subarray(at + 19)])
   await writeFile(join(folder, 'z.heic'), rotated)
-  await writeFile(file, note)
+  assert.equal((await save(null)).status, 409)
   const oriented = await fetch(origin + '/preview/empty', { headers })
+  assert.equal(oriented.headers.get('x-portrait-frame'), 'null')
+  version = oriented.headers.get('x-portrait-version')
+  assert.equal((await save(frame)).status, 204)
   const info = await sharp(Buffer.from(await oriented.arrayBuffer())).metadata()
   assert.deepEqual([info.width, info.height], [48, 64])
   await writeFile(join(root, 'portrait-positions.json'), '[]')
@@ -262,12 +280,14 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   const preview = await fetch(editor.origin + '/preview/empty', { headers: auth })
   assert.equal((await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).width, 64)
   const frame = { x: 0, y: .8, zoom: 2.5 }
+  let version = preview.headers.get('x-portrait-version')
   async function sync(value, stage) {
     const response = await fetch(editor.origin + '/position/empty', {
       method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ frame: value }),
+      body: JSON.stringify({ frame: value, version }),
     })
     assert.equal(response.status, 204)
+    version = response.headers.get('x-portrait-version')
     await writeFile(manifest, JSON.stringify(await convert(year)))
     const report = await fly('prepare', stage)
     assert.deepEqual(report.affected, ['empty'])
@@ -298,6 +318,27 @@ test('private folder through simulated Fly SFTP, interrupted retry, authorized r
   record.photos.pop()
   await writeFile(manifest, JSON.stringify({ year: 2026, contributors: [record] }))
   await assert.rejects(fly('prepare', 'partial'), /every retained photo/)
+
+  // Switching to an existing gallery photo changes only order. Replacing
+  // the image at the same path invalidates the previously saved position.
+  await writeFile(file, plain.replace('z.heic', 'b.jpg'))
+  await writeFile(manifest, JSON.stringify(await convert(year)))
+  await fly('prepare', 'switch')
+  assert.equal((await fly('apply', 'switch')).transferred, 0)
+  assert.equal((await roster())[2].photos[0], added.photos[2])
+  const current = await fetch(editor.origin + '/preview/empty', { headers: auth })
+  version = current.headers.get('x-portrait-version')
+  await sync(frame, 'gallery-position')
+  await sharp({ create: { width: 80, height: 50, channels: 3, background: 'blue' } }).jpeg().toFile(join(folder, 'b.jpg'))
+  await writeFile(manifest, JSON.stringify(await convert(year)))
+  const replaced = await fly('prepare', 'replace')
+  assert.equal(replaced.changed.length, 1)
+  assert.equal(replaced.new.length, 0)
+  assert.equal((await fly('apply', 'replace')).transferred, 1)
+  const replacement = (await roster())[2].photoDetails[0]
+  assert.equal(replacement.width, 80)
+  assert.equal(replacement.frame, undefined)
+  assert.deepEqual((await fly('prepare', 'after-replace')).affected, [])
 })
 
 test('repeatable upload remembers the folder, checks capacity, confirms, resumes and skips unchanged data', async t => {

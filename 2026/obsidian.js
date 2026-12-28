@@ -90,17 +90,21 @@ async function positions(root) {
   }
   const entries = JSON.parse(await readFile(path, 'utf8'))
   if (!entries || typeof entries !== 'object' || Array.isArray(entries)) throw new Error('Invalid ' + sidecar)
-  for (const [key, frame] of Object.entries(entries)) {
+  for (const [key, entry] of Object.entries(entries)) {
     if (!/^[a-z0-9][a-z0-9-]{0,63}\/p-[a-f0-9]{32}$/.test(key)) throw new Error('Invalid key in ' + sidecar)
-    if (frame !== null) validateFrame(frame)
+    if (entry === null) continue
+    if (entry?.hash !== undefined) {
+      if (typeof entry.hash !== 'string' || !/^[a-f0-9]{64}$/.test(entry.hash)) throw new Error('Invalid hash in ' + sidecar)
+      validateFrame(entry.frame)
+    } else validateFrame(entry) // Legacy filename-only position
   }
   return entries
 }
 
-export async function savePosition(root, person, key, frame) {
+export async function savePosition(root, person, key, frame, hash) {
   if (frame !== null) validateFrame(frame)
   const entries = await positions(root)
-  entries[person + '/' + key] = frame
+  entries[person + '/' + key] = frame && { hash, frame }
   const temp = join(root, '.' + randomUUID() + '.tmp')
   try {
     await writeFile(temp, JSON.stringify(entries, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
@@ -148,7 +152,11 @@ export async function convert(root, report = () => {}) {
         key: 'p-' + digest(name).slice(0, 32), source: prefix + name,
       }))
       const key = person + '/' + photos[0].key
-      if (Object.hasOwn(frames, key)) photos[0].frame = frames[key]
+      if (Object.hasOwn(frames, key)) {
+        const saved = frames[key]
+        photos[0].frame = saved?.frame ?? saved
+        if (saved?.hash) photos[0].frameHash = saved.hash
+      }
       contributors.push({ person, submission, updateSubmission: true, photos, order: photos.map(photo => photo.key) })
     } catch (error) {
       throw new Error(file + ': ' + error.message)

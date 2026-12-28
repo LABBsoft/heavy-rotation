@@ -7,14 +7,17 @@ import Fastify from 'fastify'
 import { convert, savePosition, submissionFolder } from './obsidian.js'
 import { orientedImage } from './prepare-photos.js'
 import { validateFrame } from './portrait-frame.js'
+import { digest } from './photo-storage.js'
+
+function version(key, hash, frame) {
+  return digest(JSON.stringify([key, hash, frame]))
+}
 
 export async function startEditor(folder) {
   const root = await submissionFolder(folder)
-  const { contributors } = await convert(root)
-  const roster = contributors.map(({ person, submission, photos: [profile] }) => ({
-    person, name: submission.name, key: profile.key, frame: profile.frame ?? null,
-  }))
+  await convert(root)
   const token = randomUUID()
+  const legacyHashes = new Map()
   const app = Fastify({ bodyLimit: 1024 })
   let origin
   app.addHook('onRequest', async (request, reply) => {
@@ -41,21 +44,34 @@ export async function startEditor(folder) {
     api.addHook('onRequest', async (request, reply) => {
       if (request.headers.authorization !== 'Bearer ' + token) return reply.code(403).send()
     })
-    api.get('/people', () => roster)
+    api.get('/people', async () => {
+      const { contributors } = await convert(root)
+      return contributors.map(({ person, submission }) => ({ person, name: submission.name }))
+    })
     // Recheck note selection and symlink rules before using any scanned path.
     async function selected(request) {
-      const row = roster.find(item => item.person === request.params.id)
-      if (!row) return
       const data = await convert(root)
-      const profile = data.contributors.find(item => item.person === row.person)?.photos[0]
-      if (profile?.key === row.key) return { row, profile }
+      const profile = data.contributors.find(item => item.person === request.params.id)?.photos[0]
+      if (!profile) return
+      const path = join(root, profile.source)
+      if (await realpath(path) !== path) return
+      const bytes = await readFile(path)
+      const hash = digest(bytes)
+      // Older positions have no content hash. Remember the first image seen
+      // during this session so a later replacement never reuses that position.
+      const legacy = Boolean(profile.frame && !profile.frameHash)
+      if (legacy && !legacyHashes.has(path)) legacyHashes.set(path, hash)
+      const expected = legacy ? legacyHashes.get(path) : profile.frameHash
+      const frame = expected && hash !== expected ? null : profile.frame ?? null
+      return { profile, bytes, hash, frame, legacy, revision: version(profile.key, hash, frame) }
     }
     api.get('/preview/:id', async (request, reply) => {
       const match = await selected(request)
       if (!match) return reply.code(404).send()
-      const path = join(root, match.profile.source)
-      if (await realpath(path) !== path) return reply.code(403).send()
-      const { oriented } = await orientedImage(await readFile(path), /\.hei[cf]$/i.test(path))
+      const { oriented } = await orientedImage(match.bytes, /\.hei[cf]$/i.test(match.profile.source))
+      reply.header('X-Portrait-Version', match.revision)
+      reply.header('X-Portrait-Frame', JSON.stringify(match.frame))
+      if (match.legacy) reply.header('X-Portrait-Legacy', '1')
       return reply.type('image/webp').send(await oriented.resize(1200, 1200, {
         fit: 'inside', withoutEnlargement: true,
       }).webp().toBuffer())
@@ -73,10 +89,10 @@ export async function startEditor(folder) {
       try {
         const match = await selected(request)
         if (!match) return reply.code(404).send()
-        const { row, profile } = match
-        if (JSON.stringify(profile.frame ?? null) !== JSON.stringify(row.frame)) return reply.code(409).send()
-        await savePosition(root, row.person, row.key, frame)
-        row.frame = frame
+        const { profile, hash, revision } = match
+        if (request.body.version !== revision) return reply.code(409).send()
+        await savePosition(root, request.params.id, profile.key, frame, hash)
+        reply.header('X-Portrait-Version', version(profile.key, hash, frame))
         return reply.code(204).send()
       } finally {
         saving = false
