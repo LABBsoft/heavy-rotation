@@ -110,6 +110,7 @@ test('personal invitations, browser sessions, and edition replacement over HTTP'
   assert.deepEqual(await (await request('/api/2026/groups', { cookie: una })).json(), [])
 
   const roster = await (await request('/api/2026/groups/other-stars', { cookie: second })).json()
+  assert.deepEqual(await (await request('/api/2026/people', { cookie: second })).json(), roster)
   assert.deepEqual(roster.map(person => person.name), ['Alex Vale', 'Sam Brook'])
   const photo = roster[0].photos[0]
   for (const suffix of ['', '/small', '/medium', '/original', '/download']) {
@@ -136,6 +137,7 @@ test('personal invitations, browser sessions, and edition replacement over HTTP'
   await replace({ ...edition, grants: [] })
   await me(second)
   assert.deepEqual(await (await request('/api/2026/groups', { cookie: second })).json(), [])
+  assert.deepEqual(await (await request('/api/2026/people', { cookie: second })).json(), [])
   await request(photo, { cookie: second, status: 404 })
   await me(cookieOf(await exchange(dadToken)))
 
@@ -155,6 +157,7 @@ test('personal invitations, browser sessions, and edition replacement over HTTP'
   for (const cookie of [second, third]) {
     await me(cookie, 401)
     await request('/api/2026/groups', { cookie, status: 401 })
+    await request('/api/2026/people', { cookie, status: 401 })
     await request(replacementPhoto, { cookie, status: 401 })
   }
   await exchange(dadToken, 401)
