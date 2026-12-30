@@ -64,7 +64,12 @@ dialog{background:#0c0c13;color:var(--paper);border:1px solid #fff4;padding:22px
 @media(max-width:800px){header{height:66px}.cover{min-height:max(144vw,calc(100svh - 128px))}.tools{gap:10px}.brand{gap:8px}}
 @media(min-width:501px) and (max-width:800px){.cover{min-height:max(725px,calc(100svh - 128px))}}
 @media(max-width:360px){.brand b{font-size:14px}.tools{font-size:9px}.cover{padding-bottom:1vh}.disc{width:72vw}.kicker{font-size:9px}.choice{padding:9px 0}}
-@media(max-width:800px){.cover .choice span:last-child{display:none}.cover .disc{right:50%;transform:translateX(50%)}}
+@media(max-width:500px){
+ .cover{min-height:calc(100svh - clamp(66px,10svh,100px) - 62px);grid-template-rows:1fr auto;row-gap:3svh;padding-block:3svh}
+ .cover .disc{position:relative;inset:auto;transform:none;place-self:center}
+}
+@media(max-width:800px){.cover .choice span:last-child{display:none}}
+@media(min-width:501px) and (max-width:800px){.cover .disc{right:50%;transform:translateX(50%)}}
 </style>
 <div id=app></div><dialog id=modal></dialog>
 <script>
