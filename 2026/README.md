@@ -45,9 +45,7 @@ The build includes the public sky and its interface assets. The Docker context a
 
 ## Sky controls and credits
 
-Drag to explore the Orion Nebula. A flick continues briefly after release. Hold still before releasing to stop momentum. Choose Reset view or press Escape to return to the cover. Reduced motion disables the glide.
-
-The sky layers a Three.js particle field over a cropped, color-graded photograph from the Nancy Grace Roman Space Telescope Wide Field Instrument. Depth and motion are artistic effects.
+The vinyl cover and sky use the Orion Nebula photograph. Select Orion Nebula in the footer for image credits.
 
 - [Orion Nebula](https://science.nasa.gov/missions/roman-space-telescope/nasas-roman-image-of-orion-nebula-showcases-widespread-star-birth/) by NASA, STScI, and Caltech/IPAC. Processing by Joseph DePasquale, Robert Hurt, Alyssa Pagan, Dario Fadda, and Maxime Rizzo.
 
@@ -65,7 +63,7 @@ Open [127.0.0.1:8080/2026/](http://127.0.0.1:8080/2026/) and choose a test viewe
 
 The fixture commands default to `.heavy-rotation-data/fixtures/`. Point them at the same directory with `DATA_DIR` if you override it. The fixture picker requires the loopback address and an explicitly imported fixture edition. The production server rejects fixture mode.
 
-Your sky shows each accessible contributor once, combining group memberships and direct grants. Gallery collects all accessible photos, including profile photos. Select a thumbnail to browse full-screen, or select a portrait in the constellation to read that friend’s profile. On phones, swipe left for the next friend and right for the previous friend. Each profile scrolls vertically on its own. On desktop, scroll through the list or use the left and right arrow keys. Long blurbs and notes can be expanded with Show more. Back or Escape returns to the constellation. The WebGL scene renders on demand. The sky drifts slowly. Reduced motion skips decorative effects and transitions.
+Full top 10 lists opens the authorized constellation. Select a portrait to read the profile, then use Next, arrow keys or a horizontal swipe. Back or Escape returns to the constellation. Only photos opens an attributed gallery excluding portraits. Both portraits and gallery photos open in the protected viewer.
 
 ## Import an edition
 

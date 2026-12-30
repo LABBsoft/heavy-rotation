@@ -42,9 +42,9 @@ For a published edition, combine the submissions from the viewer's groups with t
 
 ### Galaxy and reader
 
-After authentication, **See your friends** opens one connected figure for the entire authorized roster. The server deduplicates contributors by ID across memberships and grants. Small rosters use simple sky figures, seven people trace Orion, and larger rosters extend the figure with a scrolling trail. There is no group switcher or tour.
+After authentication, **Full top 10 lists** opens one connected figure for the entire authorized roster. The server deduplicates contributors by ID across memberships and grants. Small rosters use simple sky figures, seven people trace Orion, and larger rosters extend the figure with a scrolling trail. There is no group switcher or tour.
 
-Select a portrait to read rankings, credits, notes and the contributor’s blurb. Swipe between profiles on touch devices or use arrow keys. Return to the constellation and then to the galaxy. **Go to the gallery** opens an attributed collection of the same roster’s gallery photos, with a direct return to the galaxy.
+Select a portrait to read rankings, credits, notes and the contributor’s blurb. Swipe between profiles on touch devices or use arrow keys. Return to the constellation and then to the galaxy. **Only photos** opens an attributed collection of the same roster’s gallery photos, with a direct return to the galaxy.
 
 ### Photo viewer
 
@@ -60,7 +60,7 @@ Follow the [approved size rules and acceptance checks](2026-photo-handoff.md) an
 
 Run one Node.js service with Fastify on Fly.io. Serve the Vite build and API from the same origin. Keep the public sky, fonts and interface assets in the build. Keep SQLite and private photos on a mounted Fly Volume, with independent backups and a tested restore procedure. Accept downtime during recovery for this small audience.
 
-Keep people, editions, groups, memberships, submissions, favourites, photos, invitations and sessions. Add individual grants keyed by viewer and submission. Scope invitations to an edition and sessions to an invitation. Preserve ranking and photo order. Render imported writing as plain text. The reader ranks the first ten picks and includes any extras after the blurb.
+Keep people, editions, groups, memberships, submissions, favourites, photos, invitations and sessions. Add individual grants keyed by viewer and submission. Scope invitations to an edition and sessions to an invitation. Preserve ranking and photo order. Render imported writing as plain text. The reader shows all submitted picks in order.
 
 Each ranked favourite has a work title, a type and a credit where applicable. Use the artist for an album or song, the director for a film, and the author for a book. A favourite can also have its own optional plain-text note. The optional submission blurb is about the contributor's year. The manifest, SQLite storage, viewer API and reader carry credits and notes. Older manifests and entries may omit both fields.
 
@@ -94,7 +94,7 @@ Develop and test the remaining phases locally with fictional data and a local SQ
 5. **Photo processing — verified locally at `b6ffbdb`.** The [photo commands](../2026/README.md) prepare sanitized, oriented full copies and WebP derivatives, stage changes, preserve URLs and verify files during transfer, rollback and recovery. Production refuses legacy embedded images until migrated. All eight tests passed. Four synthetic JPEGs with GPS data and orientation tags at 480, 481, 1600 and 1601 pixels produced eight correctly sized files without EXIF. A repeat transferred zero files. Restoring SQLite and the private files together reproduced all eight.
 6. **Viewer integrated locally.** Synthetic tests cover the roster, layout, gallery and photo controls. Human desktop and phone review remains pending.
    - Track portrait positioning separately for constellation crops and ranking portraits.
-   - Before human testing, optimize the initial JavaScript bundle and remeasure the production build. Vite reports a chunk over 500 kB.
+   - The static vinyl design replaced the WebGL bundle. Check load time on phones with real photos during review.
    - Then review tiny and large rosters, profile swipes, credits, notes, drag and snap, focus restoration, HI-RES and downloads on desktop and phone.
 7. **Launch — pending.** Verify the production container, storage sizing, Fly transfer and final audience before distribution.
 

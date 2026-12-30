@@ -10,76 +10,43 @@
   <link rel="preload" crossorigin as="image" href="./public/orion.webp">
 </head>
 <body>
-  <main>
-    <div id="sky" aria-hidden="true"></div>
-    <header>
-      <div class="brand">
-        <svg viewBox="-31 -24 62 48" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-          <g transform="rotate(-32)">
-            <circle r="20"/><circle r="15.5"/><circle r="11"/>
-            <circle r="5.6" fill="var(--accent)" stroke="none"/>
-            <ellipse rx="32" ry="6.5" stroke-width="1.6"/>
-          </g>
-        </svg>
-        HR <i>/</i> 2026
-      </div>
-      <nav><button id="logout" hidden>Sign out</button>
-        <span class="divider"></span>
-        <button id="expand" aria-label="Enter fullscreen">
-          <svg viewBox="0 0 24 24"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg>
-        </button>
-      </nav>
-    </header>
-    <section id="cover">
-      <div class="label">The Collective Yearbook</div>
-      <h1>HEAVY<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="M0-50V50M-50 0H50M-35-35L35 35M35-35L-35 35" stroke="currentColor" stroke-width="14"/></svg><br>ROTATION</h1>
-      <div id="destinations" hidden>
-        <button id="friends">See your friends</button>
-        <button id="gallery-open">Go to the gallery</button>
-      </div>
-      <form id="login" hidden>
-        <select required id="viewer" aria-label="Local test viewer"></select>
-        <button aria-label="Enter your sky">Enter <span>→</span></button>
-      </form>
-      <p id="entry-status" role="status"></p>
-    </section>
-    <div id="constellation" hidden>
-      <div class="sky-title">
-        <div><h2>Your sky</h2><span id="size"></span></div>
-        <button id="sky-back">← Galaxy</button>
-      </div>
-      <p id="sky-status" role="status"></p>
-      <div id="field"><div id="map"></div></div>
-    </div>
-    <div id="gallery" hidden>
-      <div class="toolbar">
-        <button id="gallery-back">← Galaxy</button>
-        <span id="photo-count"></span>
-      </div>
-      <p id="gallery-status" role="status"></p>
-      <div id="tiles" role="region" aria-label="Shared photos"></div>
-    </div>
-    <div id="reader" hidden>
-      <div class="toolbar">
-        <button id="return">← Constellation</button>
-        <span class="progress"><span id="count"></span></span>
-      </div>
-      <div id="feed" tabindex="0" aria-label="Friend profiles" role="region">
-        <div id="locator" role="group" aria-label="Jump to a friend">
-          <div class="pattern"></div>
+  <div id="app">
+    <section id="cover" tabindex="-1">
+      <div class="row mast"><button class="micro" id="logout" hidden>Sign out</button><span class="year">2026</span></div>
+      <main class="cover">
+        <div class="disc" aria-hidden="true"><div class="label"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="72" fill="none" stroke="currentColor"/><circle cx="80" cy="80" r="6"/><path id="arc" fill="none" d="M 21,80 A59,59 0 1 1 139,80"/><text font-family="IBM Plex Mono" font-size="10" letter-spacing="2"><textPath href="#arc" startOffset="50%" text-anchor="middle">HEAVY ROTATION</textPath></text><text x="80" y="123" font-size="28" font-family="Anton" text-anchor="middle">2026</text><path d="M18 80H54M106 80H142" stroke="currentColor"/></svg></div></div>
+        <div class="choices" id="destinations" hidden>
+          <button class="choice" id="friends">Full top 10 lists<span>↗</span></button>
+          <button class="choice" id="gallery-open">Only photos<span>↗</span></button>
         </div>
-        <div id="cards"></div>
-      </div>
-    </div>
-    <footer>
-      <span class="hint"><svg viewBox="0 0 32 24"><path d="M1 12H31 M6 7L1 12L6 17 M26 7L31 12L26 17"/><circle cx="16" cy="12" r="4" fill="#111"/></svg>Drag to explore</span>
-      <button id="reset" class="hint" hidden><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset view</button>
-      <button id="info" aria-label="View photograph credits"><span aria-live="polite"><span id="name">Orion Nebula</span><small>Roman / WFI</small></span><span class="info">i</span></button>
-    </footer>
-  </main>
+        <form id="login" hidden>
+          <select required id="viewer" aria-label="Local test viewer"></select>
+          <button aria-label="Enter your sky">Enter <span>→</span></button>
+        </form>
+        <p id="entry-status" role="status"></p>
+      </main>
+    </section>
+    <main id="constellation" hidden>
+      <div class="heading row"><button id="sky-back" class="back"><svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>Back</button><small id="visited"></small></div>
+      <p id="sky-status" role="status"></p>
+      <div class="map" id="map"></div>
+    </main>
+    <section id="reader" hidden>
+      <header>
+        <button id="home" aria-label="Home"><svg aria-label="Home" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10 12 2 21 10V21H15V14H9V21H3Z"/></svg></button>
+        <nav class="tools micro"><button id="return">← Your sky</button><button id="next">Next →</button></nav>
+      </header>
+      <main class="profile" id="feed" tabindex="-1"></main>
+    </section>
+    <main id="gallery" hidden>
+      <div class="heading row"><button id="gallery-back" class="back"><svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>Back</button><small id="photo-count"></small></div>
+      <div class="tiles" id="tiles"></div>
+    </main>
+    <footer class="micro"><span id="totals">2026</span><button id="info">Orion Nebula ⓘ</button></footer>
+  </div>
   <dialog>
-    <button class="circle" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5L19 19M5 19L19 5"/></svg></button>
-    <div class="label">Sky photography</div>
+    <button class="circle" id="close" aria-label="Close">✕</button>
+    <div class="micro">Sky photography</div>
     <h2>Orion Nebula</h2>
     <p id="instrument">Nancy Grace Roman Space Telescope · Wide Field Instrument</p>
     <p id="credit">NASA, STScI, Caltech/IPAC. Image processing by Joseph DePasquale (STScI), Robert Hurt (Caltech/IPAC), Alyssa Pagan (STScI), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC).</p>
