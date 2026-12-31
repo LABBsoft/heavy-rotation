@@ -129,6 +129,8 @@ The roster retains its ordered `photos` URL array. Its matching `photoDetails` e
 
 Run `npm run upload` from this package to prepare current Obsidian submissions and review changes before confirming the transfer. Enter the folder once. Use `npm run upload -- --dry-run` for local validation only.
 
+For a `display_name` change with the same ID, use [rename one person on macOS](../docs/2026-curator.md#rename-one-person-on-macos) with `npm run rename -- PERSON_ID`.
+
 Follow the [private folder guide](../docs/2026-curator.md) for the Obsidian template, HEIC handling, validation, incremental text updates and scripted Fly preparation and activation. The generated manifest goes to `prepare-photos.js` or `fly-photos.js prepare`. Avoid the full replacement importer for partial data.
 
 The transport above still needs a Fly rehearsal. Keep the reviewed stage and the previous revisions through verification. Measure prepared photos, SQLite, the inbox, staging directories and retained revisions before choosing a volume size. Unreferenced revisions and abandoned stage directories require separate cleanup.

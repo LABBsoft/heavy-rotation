@@ -163,7 +163,8 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
     if (entry.updateSubmission === true && !photosOnly) {
       const next = entry.submission
       if (!next || (target.name !== null && target.name !== next.name)) {
-        throw new Error('Check display name against existing roster: ' + person)
+        throw new Error('Check display name against existing roster: ' + person +
+          '. For an intentional 2026 name change, run npm run rename -- ' + person + ' then start a fresh upload.')
       }
       const changed = target.favourites.length !== next.favourites.length ||
         target.favourites.some(({ title, kind, credit = '', note = '' }, index) => {

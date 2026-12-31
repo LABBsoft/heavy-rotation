@@ -1,32 +1,15 @@
-import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import Fastify from 'fastify'
 import { fly } from './fly-photos.js'
-import { app as target, findMachine } from './fly-machine.js'
+import { findMachine } from './fly-machine.js'
+import { runStore } from './fly-store.js'
 import { review } from './connection-model.js'
 
 const source = file => readFile(new URL(file, import.meta.url), 'utf8')
 
-function ssh(args, input) {
-  return new Promise((resolve, reject) => {
-    const child = execFile('fly', args, { timeout: 60000, maxBuffer: 32 * 1024 * 1024 },
-      (error, stdout) => error ? reject(error) : resolve(stdout))
-    child.stdin.on('error', reject)
-    child.stdin.end(input)
-  })
-}
-
-export async function flyStore(machine, plan, run = ssh) {
-  // Keep names and IDs out of command arguments and avoid staging files.
-  const payload = Buffer.from(JSON.stringify(plan ?? null)).toString('base64')
-  const input = await source('connection-store.js') +
-    "\nonFly(JSON.parse(Buffer.from('" + payload + "', 'base64').toString()))\n"
-  const output = await run(['ssh', 'console', '--app', target, '--machine', machine,
-    '--quiet', '--pty=false', '--command', 'node --input-type=module -'], input)
-  const line = output.split(/\r?\n/).find(s => s.startsWith('HR:'))
-  if (!line) throw new Error('Missing Fly response')
-  return JSON.parse(line.slice(3))
+export function flyStore(machine, plan, run) {
+  return runStore('connection-store.js', machine, plan, run)
 }
 
 export async function startConnections(locate = () => findMachine(fly), store = flyStore) {

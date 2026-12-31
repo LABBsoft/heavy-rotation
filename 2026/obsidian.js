@@ -1,15 +1,14 @@
-import { lstat, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { validateFrame } from './portrait-frame.js'
-import { basename, join, relative, isAbsolute, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { parseDocument } from 'yaml'
+import { checkPath, displayName, submissionFolder, validId } from './note.js'
+export { submissionFolder }
 import { digest } from './photo-storage.js'
 import { preparePhotos } from './prepare-photos.js'
 
 const headings = ['Rank', 'Work title', 'Type', 'Artist / director / author', 'Note']
-const validId = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 function cells(line) {
   const fields = line.replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/)
@@ -38,13 +37,7 @@ function ranking(text) {
 export function parseNote(source, person) {
   const match = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').match(/^---\n([\s\S]*?)\n---[ \t]*\n([\s\S]*)$/)
   if (!match || !validId.test(person)) throw new Error('Invalid filename or YAML front matter')
-  const doc = parseDocument(match[1])
-  if (doc.errors.length || doc.warnings.length) throw new Error('Invalid or duplicate YAML fields')
-  const meta = doc.toJS({ maxAliasCount: 0 })
-  if (meta?.year !== 2026 || meta.person_id !== person || typeof meta.display_name !== 'string' ||
-      !meta.display_name.trim() || /[\r\n]/.test(meta.display_name)) {
-    throw new Error('Check year, person_id against filename and display_name')
-  }
+  const name = displayName(match[1], person)
   const sections = new Map()
   let current
   for (const line of match[2].replace(/%%[\s\S]*?%%/g, '').split('\n')) {
@@ -75,13 +68,8 @@ export function parseNote(source, person) {
   return {
     video,
     portrait: embed?.[1] ?? profile,
-    submission: { name: meta.display_name.trim(), blurb: section('Blurb'), favourites: ranking(section('Top 10')) },
+    submission: { name, blurb: section('Blurb'), favourites: ranking(section('Top 10')) },
   }
-}
-
-async function checkPath(path, directory = false) {
-  const stat = await lstat(path)
-  if (directory ? !stat.isDirectory() : !stat.isFile()) throw new Error('Unexpected path or symbolic link: ' + path)
 }
 
 const sidecar = 'portrait-positions.json'
@@ -175,25 +163,6 @@ export async function convert(root, report = () => {}) {
   }
   if (new Set(contributors.map(entry => entry.person)).size !== contributors.length) throw new Error('Duplicate person ID')
   return { year: 2026, contributors }
-}
-
-export async function submissionFolder(folder) {
-  const parent = await realpath(folder)
-  const entries = await readdir(parent)
-  // Prefer the edition over unrelated notes and attachments in the vault root.
-  let root = parent
-  if (basename(parent) !== '2026' && entries.includes('2026')) {
-    const year = join(parent, '2026')
-    await checkPath(year, true)
-    root = await realpath(year)
-  } else if (!entries.includes('photos')) {
-    throw new Error('Choose the folder containing 2026 or the folder containing contributor notes and photos/')
-  }
-  const inside = relative(await realpath(fileURLToPath(new URL('../', import.meta.url))), root)
-  if (!isAbsolute(inside) && !inside.startsWith('..' + sep)) {
-    throw new Error('Choose a private submissions folder outside the repository')
-  }
-  return root
 }
 
 if (import.meta.main) {

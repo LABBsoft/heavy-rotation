@@ -12,6 +12,7 @@ import { remote, runFly } from './fly-photos.js'
 import { importEdition } from './import.js'
 import { convert, parseNote, submissionFolder } from './obsidian.js'
 import { upload } from './upload.js'
+import { renamePerson } from './rename-store.js'
 import { rollbackPhotos } from './publish-photos.js'
 import { createServer } from './server.js'
 import { startEditor } from './portraits.js'
@@ -394,7 +395,20 @@ test('repeatable upload remembers the folder, checks capacity, confirms, resumes
   await cli([])
   assert.match(logs.at(-1), /Already up to date/)
   assert.equal(puts, before)
-  await writeFile(join(year, 'empty.md'), note.replace('First.', 'Revised.'))
+  const name = "Zoë O'Neil"
+  const renamed = note.replace('Una Reed', name)
+  await writeFile(join(year, 'empty.md'), renamed)
+  await assert.rejects(cli([]), /npm run rename -- empty/)
+  const roster = openDatabase(dataDir)
+  try {
+    assert.deepEqual(renamePerson(roster, { person: 'empty', expected: 'Una Reed', name }), { name })
+  } finally {
+    roster.close()
+  }
+  await cli([])
+  assert.match(logs.at(-1), /Already up to date/)
+  assert.equal(puts, before)
+  await writeFile(join(year, 'empty.md'), renamed.replace('First.', 'Revised.'))
   await cli([], 'y')
   assert.equal(puts, before + 1)
   const db = openDatabase(dataDir)

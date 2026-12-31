@@ -145,6 +145,23 @@ npm --prefix 2026 run upload -- --folder "$vault"
 
 Review all changes before confirming. For an unpublished edition use `node 2026/open-preview.js` from the root. Check play, seeking and switching profiles. The authenticated `/api/videos/<revision>` endpoint checks the same audience as photos on each request. Revocation blocks future requests but cannot recall buffered or saved bytes. Private revisions share the photo volume, job rollback and verified backup/restore commands. Allow space for the inbox, installed files and previous versions. Subsequent edits need only a fresh upload.
 
+## Rename one person on macOS
+
+Change only `display_name` in the private note and wait for it to sync to this Mac. Keep the filename, `person_id` and numeric `year: 2026` unchanged. From the repository root with the usual upload dependencies installed and Fly signed in, replace `user-id-1` with the exact ID from `user-id-1.md`.
+
+```sh
+cd 2026
+npm run rename -- user-id-1
+```
+
+The command uses the folder remembered by upload. To choose the notes folder or its parent for this run only, use `npm run rename -- user-id-1 --folder "$HOME/Documents/Private Vault/2026"`.
+
+Check the ID and old → new name in Terminal. Type `yes` to apply immediately or press Return to cancel. An unchanged name needs no confirmation. If the name changes during review or the connection drops, run the same command again to check the current value.
+
+Only the selected note’s YAML front matter (up to 64 KiB) is read. The command uses authenticated Fly SSH to change one existing 2026 roster name. It leaves connections, invitations, sessions, writing, media and the audience-specific `lalo` override alone. Reload the viewer. No deploy or upload is needed for the rename.
+
+If an upload stopped on a name mismatch, check the ID and folder first. For an intentional change, rename as above, then run a fresh `npm run upload` when ready to review all other edits. An old `--resume` stage still expects the previous name.
+
 ## Routine uploads
 
 After installing dependencies, sign in with `fly auth login` if needed. The deployed Machine must already include the Fly helper and publisher described below. From the repository's `2026` directory run:
