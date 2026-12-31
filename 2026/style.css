@@ -2,6 +2,7 @@
 a,button{color:inherit;text-decoration:none;cursor:pointer;background:none;border:0;padding:0;font:inherit}button:focus-visible,a:focus-visible{outline:3px solid #5fcfff;outline-offset:5px}
 h1,h2,h3,p,figure,ol{margin:0}h1,h2,h3,.display{font:400 1em/1 Anton,sans-serif;letter-spacing:-.02em}
 small,.micro{font:11px/1.4 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase}
+.lowercase-name{text-transform:none}
 header,footer,.row,.tools,.brand,.choice,.count{display:flex;align-items:center;justify-content:space-between;gap:14px}
 header,footer{margin-inline:var(--edge);position:relative;z-index:2}header{height:clamp(66px,10svh,100px);border-bottom:1px solid #fff5}footer{min-height:62px;color:#bbb8bc}
 .brand{gap:12px}.brand b{font:20px Anton;letter-spacing:.015em}.wave{display:flex;align-items:center;gap:3px;height:30px}.wave i{width:3px;background:var(--hot)}

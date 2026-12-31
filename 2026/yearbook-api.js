@@ -91,6 +91,15 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
 
 export function registerYearbook(app, db, { testViewers, production, dataDir }) {
   const audience = prepareAudience(db)
+  // Group IDs can be generated. Require one exact name match across the edition.
+  const deadlockMember = db.prepare(`
+    SELECT 1 FROM memberships
+    WHERE year = 2026 AND person_id = ? AND group_id = (
+      SELECT min(id) FROM groups
+      WHERE year = 2026 AND name = 'Deadlock' COLLATE NOCASE
+      HAVING count(*) = 1
+    )
+  `)
   const allSubmissions = db.prepare(`
     SELECT p.id, p.name, s.blurb FROM submissions s
     JOIN people p ON p.year = s.year AND p.id = s.person_id
@@ -166,12 +175,14 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
     }
 
     // Deduplicate by contributor ID before attaching photos and favourites.
-    function profiles(rows) {
+    function profiles(rows, viewer) {
+      const useAlias = year === 2026 && viewer && deadlockMember.get(viewer)
       return rows.map(({ id, name, blurb }) => {
         const video = profileVideo.get(year, id)
         const images = photos.all(year, id)
         return {
-          name, blurb, ...(video && { video: '/api/videos/' + video.revision }),
+          name: useAlias && id === 'luciano-abbott' ? 'lalo' : name,
+          blurb, ...(video && { video: '/api/videos/' + video.revision }),
           favourites: favourites.all(year, id).map(({ title, kind, credit, note }) =>
             credit || note ? [title, kind, credit, note] : [title, kind]),
           photos: images.map(({ id }) => '/api/photos/' + id),
@@ -192,14 +203,14 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
       })
     }
     api.get('/2026/people', authorized((_request, _reply, { curator, viewer }) =>
-      profiles(curator ? allSubmissions.all(year) : audience.visible(year, viewer))))
+      curator ? profiles(allSubmissions.all(year)) : profiles(audience.visible(year, viewer), viewer)))
     api.get('/2026/groups', authorized((_request, _reply, { curator, viewer }) =>
       curator ? [] : audience.groups(year, viewer)))
     api.get('/2026/groups/:id', authorized((request, reply, { curator, viewer }) => {
       if (curator) return reply.code(404).send()
       const rows = audience.roster(year, viewer, request.params.id)
       if (!rows.length) return reply.code(404).send()
-      return profiles(rows)
+      return profiles(rows, viewer)
     }))
     api.get('/videos/:revision', authorized((request, reply, { curator, viewer }) => {
       const { revision } = request.params

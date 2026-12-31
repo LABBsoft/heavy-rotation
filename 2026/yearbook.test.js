@@ -6,11 +6,69 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { openDatabase } from './database.js'
+import { digest, newToken } from './auth.js'
+import { issuePreview } from './preview.js'
+import { galleryPhotos } from './photo-viewer.js'
 import { importEdition } from './import.js'
 import { createServer } from './server.js'
 import { prepareAudience } from './yearbook-api.js'
 
 const manifest = fileURLToPath(new URL('./fixtures/edition.json', import.meta.url))
+
+test('Deadlock changes only the authorized viewer display name across access paths', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'hr-names-'))
+  const db = openDatabase(dataDir)
+  const app = await createServer({ dataDir })
+  t.after(async () => {
+    await app.close()
+    db.close()
+    await rm(dataDir, { recursive: true, force: true })
+  })
+  db.exec(`
+    INSERT INTO editions VALUES (2026, 1, 0);
+    INSERT INTO people VALUES (2026, 'luciano-abbott', 'Canonical'), (2026, 'other', 'Canonical'),
+      (2026, 'member', 'Member'), (2026, 'guest', 'Guest');
+    INSERT INTO submissions VALUES (2026, 'luciano-abbott', 0, ''), (2026, 'other', 1, '');
+    INSERT INTO photos VALUES ('portrait', 2026, 'luciano-abbott', 0, 'image/png', X'00'),
+      ('photo', 2026, 'luciano-abbott', 1, 'image/png', X'00');
+    INSERT INTO groups VALUES (2026, 'g-123', 'DeAdLoCk', 1, ''), (2026, 'deadlock', 'Deadlock Fans', 2, '');
+    INSERT INTO memberships VALUES (2026, 'g-123', 'member'), (2026, 'g-123', 'luciano-abbott'),
+      (2026, 'deadlock', 'member'), (2026, 'deadlock', 'guest'),
+      (2026, 'deadlock', 'luciano-abbott'), (2026, 'deadlock', 'other');
+  `)
+  async function login(viewer) {
+    const token = viewer ? newToken() : issuePreview(db)
+    if (viewer) db.prepare('INSERT INTO invitations VALUES (2026, ?, ?)').run(viewer, digest(token))
+    const response = await app.inject({
+      method: 'POST', url: '/api/auth/' + (viewer ? 'invite' : 'preview'),
+      headers: { host: 'localhost', origin: 'http://localhost' }, payload: { token },
+    })
+    assert.equal(response.statusCode, 204)
+    return response.headers['set-cookie'].split(';')[0]
+  }
+  const get = (cookie, path) => app.inject({ url: '/api/2026/' + path, headers: { cookie } })
+  const names = async (cookie, path = 'people') => (await get(cookie, path)).json().map(p => p.name)
+  const member = await login('member')
+  const guest = await login('guest')
+  assert.deepEqual(await names(member), ['lalo', 'Canonical'])
+  assert.equal(galleryPhotos((await get(member, 'people')).json())[0].name, 'lalo')
+  assert.deepEqual(await names(member, 'groups/g-123'), ['lalo'])
+  assert.deepEqual(await names(member, 'groups/deadlock'), ['lalo', 'Canonical'])
+  assert.deepEqual(await names(guest), ['Canonical', 'Canonical'])
+  assert.equal((await get(guest, 'groups/g-123')).statusCode, 404)
+
+  db.exec("DELETE FROM memberships WHERE person_id = 'luciano-abbott'")
+  assert.deepEqual(await names(member), ['Canonical'])
+  db.exec("INSERT INTO grants VALUES (2026, 'member', 'luciano-abbott')")
+  assert.deepEqual(await names(member, 'groups/other-stars'), ['lalo'])
+  db.exec("INSERT INTO groups VALUES (2026, 'duplicate', 'deadlock', 3, '')")
+  assert.deepEqual(await names(member), ['Canonical', 'Canonical'])
+  db.exec("DELETE FROM groups WHERE id = 'duplicate'; UPDATE groups SET name = 'Former' WHERE id = 'g-123'")
+  assert.deepEqual(await names(member), ['Canonical', 'Canonical'])
+  db.exec("UPDATE groups SET name = 'Deadlock' WHERE id = 'g-123'; UPDATE editions SET published = 0")
+  assert.equal((await get(member, 'people')).statusCode, 401)
+  assert.deepEqual(await names(await login()), ['Canonical', 'Canonical'])
+})
 
 test('production startup rejects local fixture mode', () => {
   const entry = fileURLToPath(new URL('./server.js', import.meta.url))

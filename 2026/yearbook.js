@@ -183,6 +183,11 @@ function element(tag, className, text) {
   return el
 }
 
+// Keep intentionally lowercase names intact inside uppercase headings and captions.
+function displayName(name) {
+  return name === name.toLowerCase() ? element('span', 'lowercase-name', name) : name
+}
+
 function openSky(index) {
   $('#visited').textContent = number(map.querySelectorAll('.seen').length) + ' / ' + number(members.length) + ' visited'
   const star = map.querySelectorAll('.member')[index]
@@ -200,9 +205,13 @@ function shot(collection, index, name) {
   const image = portrait(photo.small)
   image.loading = 'lazy'
   button.append(image)
-  const label = number(index + 1) + ' / ' + (name ?? photo.name)
-  if (!name) button.append(element('span', 'cap micro', label))
-  button.setAttribute('aria-label', 'Open photo ' + label)
+  const prefix = number(index + 1) + ' / '
+  if (!name) {
+    const caption = element('span', 'cap micro', prefix)
+    caption.append(displayName(photo.name))
+    button.append(caption)
+  }
+  button.setAttribute('aria-label', 'Open photo ' + prefix + (name ?? photo.name))
   button.onclick = () => openPhoto(name ?? photo.name, collection, index, button)
   return button
 }
@@ -285,7 +294,7 @@ function openList(index) {
     $('.spread figure').remove()
     $('.spread').style.display = 'block'
   }
-  $('.opening h1').prepend(person.name)
+  $('.opening h1').prepend(displayName(person.name))
   if (person.video) {
     const video = document.createElement('video')
     video.controls = true
@@ -304,7 +313,9 @@ function openList(index) {
     const text = element('div', '')
     const link = element('button', 'back micro', 'View all photographs ↗')
     link.onclick = () => openGallery(link)
-    text.append(element('small', '', 'From the roll / ' + person.name),
+    const credit = element('small', '', 'From the roll / ')
+    credit.append(displayName(person.name))
+    text.append(credit,
       element('h2', '', roll.length + (roll.length === 1 ? ' photograph' : ' photographs')), link)
     section.append(rollTile(roll, 0, person.name), text)
     $('.bottom').before(section)
@@ -316,7 +327,7 @@ function openList(index) {
   }
   $('.bottom button').onclick = () => openSky(active)
   const forward = $('.bottom button:last-child')
-  forward.textContent = 'Next / ' + next.name + ' →'
+  forward.replaceChildren('Next / ', displayName(next.name), ' →')
   forward.hidden = $('#next').hidden = members.length === 1
   forward.onclick = $('#next').onclick = () => step(1)
   show(reader, feed)
