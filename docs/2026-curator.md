@@ -107,6 +107,44 @@ npm run upload -- --folder "$HOME/Documents/Private Vault/2026"
 
 Review all affected contributors before confirming. The normal upload includes any other pending changes in the folder. With unchanged source files and encoder settings, a position-only change sends just the job metadata. The local dry run still validates every photo. Reload the viewer after syncing.
 
+## Optional video on Mac
+
+In the external `2026/user-id-1.md`, keep `## Blurb` (empty is fine) and add
+
+```md
+## Video
+![[photos/user-id-1/highlights.mp4]]
+```
+
+Place the file at `2026/photos/user-id-1/highlights.mp4` in the same private vault. Match the contributor ID, spelling and case. Only one explicit embed is accepted. A missing linked file stops preparation. A separate still portrait is required. Keep the blurb text in the note if you want it back later. It stays in the authorized roster while the native player occupies its place. Clearing the embed or removing the section removes the video on the next upload. Replacing the file changes the playback URL. Older JSON manifests without a `video` field and photo-only edits preserve the existing clip. A converted note without a clip sets `video: null`.
+
+Install FFmpeg once on the uploading Mac for linked videos. Local validation uses ffprobe to decode and check one H.264 AVC 8-bit yuv420p track and optionally mono or stereo AAC-LC. Silent videos work. The file is uploaded unchanged, including any embedded metadata. For incompatible files or to strip metadata, keep the original elsewhere and create a new copy. Adjust these paths to your private folders.
+
+```sh
+brew install ffmpeg
+vault="$HOME/Documents/Obsidian/2026"
+ffmpeg -n -i "$HOME/Downloads/original.mov" -map 0:v:0 -map '0:a:0?' \
+  -map_metadata -1 -map_chapters -1 -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2' \
+  -c:v libx264 -crf 22 -pix_fmt yuv420p -c:a aac -ac 2 -b:a 128k \
+  -movflags +faststart "$vault/photos/user-id-1/highlights.mp4"
+```
+
+From the repository root, use Node 24.11+ and a signed-in Fly CLI. Verify your private backup before deploying. The server creates the videos table on startup. The existing Docker allowlist includes the updated server and viewer modules. FFmpeg stays on the Mac.
+
+```sh
+vault="$HOME/Documents/Obsidian/2026"  # set this to your private folder
+git switch codex/viewer
+git pull --ff-only origin codex/viewer
+npm --prefix 2026 ci
+npm --prefix 2026 test
+npm --prefix 2026 run upload -- --dry-run --folder "$vault"
+fly auth whoami
+fly deploy --config fly.toml --app heavy-rotation --remote-only --ha=false
+npm --prefix 2026 run upload -- --folder "$vault"
+```
+
+Review all changes before confirming. For an unpublished edition use `node 2026/open-preview.js` from the root. Check play, seeking and switching profiles. The authenticated `/api/videos/<revision>` endpoint checks the same audience as photos on each request. Revocation blocks future requests but cannot recall buffered or saved bytes. Private revisions share the photo volume, job rollback and verified backup/restore commands. Allow space for the inbox, installed files and previous versions. Subsequent edits need only a fresh upload.
+
 ## Routine uploads
 
 After installing dependencies, sign in with `fly auth login` if needed. The deployed Machine must already include the Fly helper and publisher described below. From the repository's `2026` directory run:
@@ -143,7 +181,7 @@ D:\Private\Vault\2026\
 - Use the five template columns. Submit one to ten picks numbered from 1 without gaps. Delete unused rows or leave them blank with just the rank. Rows are sorted numerically. Title and type are required, credit and note optional. Keep each pick on one line. Write `\|` for a literal pipe. The blurb may be empty. Internal blank lines are preserved. Text is displayed literally.
 - Under Profile photo, put one filename on its own line, e.g. `portrait.heic` or `![[portrait.heic]]`. The importer looks only in `photos/<person_id>/`, so contributors can reuse filenames. Full embeds such as `![[2026/photos/person-01/portrait.heic]]` still work with or without the year prefix. Match spelling and case exactly. No aliases, resize suffixes, traversal, subfolders, symlinks or case/Unicode-equivalent filenames.
 - Review the whole photo folder. **Every other image becomes gallery content**, even if never embedded. Legacy Gallery sections are ignored. Names sort by JavaScript UTF-16 code unit order, case-sensitive. Use zero-padded prefixes before the first import. Keep filenames stable. Keys derive from the exact filename, so changing the portrait or replacing file contents retains IDs. A rename or omission of a previously published file fails the full order check. Restore it or explicitly reconcile keys, order and removals using the [photo manifest instructions](../2026/README.md). For legacy SQLite photos supply the matching `legacyId` on each photo before the first migration. Never guess mappings.
-- Use still JPEG, PNG, WebP, HEIC or HEIF files up to 80 MP. Keep sidecars elsewhere. MP4 and MOV videos can stay alongside photos. Dry runs and conversion report how many are skipped per contributor. Videos stay local and are excluded from the manifest, upload and viewer. Choose a still image for the portrait. Thumbs.db and .DS_Store are also skipped. HEIC uses the installed heic-decode/libheif WebAssembly decoder locally and produces a full-size JPEG plus applicable WebP variants. No system HEIC codec required. Check orientation and colour on representative phone files. For unsupported codecs, sequences or multi-image files, export one oriented JPEG privately before importing. Retain the original archive. JPEG, PNG and WebP images saved with a HEIC suffix are decoded by content. Decode errors show the local source path and byte count. Keep those diagnostics private. The `p-…` values in inventory reports are stable photo keys, not filenames.
+- Use still JPEG, PNG, WebP, HEIC or HEIF files up to 80 MP. Keep sidecars elsewhere. MP4 and MOV videos can stay alongside photos. Dry runs and conversion report how many are skipped per contributor. Only the MP4 linked under Video is included. Choose a still image for the portrait. Thumbs.db and .DS_Store are also skipped. HEIC uses the installed heic-decode/libheif WebAssembly decoder locally and produces a full-size JPEG plus applicable WebP variants. No system HEIC codec required. Check orientation and colour on representative phone files. For unsupported codecs, sequences or multi-image files, export one oriented JPEG privately before importing. Retain the original archive. JPEG, PNG and WebP images saved with a HEIC suffix are decoded by content. Decode errors show the local source path and byte count. Keep those diagnostics private. The `p-…` values in inventory reports are stable photo keys, not filenames.
 
 ## Validate and rehearse locally
 

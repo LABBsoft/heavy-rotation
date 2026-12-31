@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { parseArgs, promisify } from 'node:util'
 import { databaseFilename } from './database.js'
 import { applyPhotos, readJob, readTarget } from './publish-photos.js'
-import { uuidPattern, variantEntries, verifiedFile } from './photo-storage.js'
+import { uuidPattern, mediaFiles, verifiedFile } from './photo-storage.js'
 
 // Only inventory and prepared revisions cross SSH. No SQLite files or credentials.
 function inventory(dataDir) {
@@ -20,7 +20,7 @@ function inventory(dataDir) {
       UNION SELECT person_id FROM photo_target_versions WHERE year = 2026
     `).all()
       .map(({ id: person }) => ({ person, target: readTarget(db, 2026, person) }))
-    return { edition: Boolean(edition), published: Boolean(edition?.published), portraitFrames: true, targets }
+    return { edition: Boolean(edition), published: Boolean(edition?.published), portraitFrames: true, videos: true, targets }
   } finally {
     db.close()
   }
@@ -97,8 +97,8 @@ export async function runFly(args, run = fly, { data, root, onProgress } = {}) {
   const put = (source, name) => run(['ssh', 'sftp', 'put', ...flags, '--mode', '0600', resolve(stage, source), inbox + name])
   const allowed = new Map()
   for (const change of job.changes) {
-    for (const photo of change.after) {
-      for (const info of variantEntries(photo.variants)) {
+    for (const photo of change.video ? [...change.after, change.video] : change.after) {
+      for (const info of mediaFiles(photo)) {
         allowed.set(['photos', job.year, photo.id, photo.revision, info.file].join('/'), info)
       }
     }

@@ -1,11 +1,11 @@
-import { mkdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { year } from './auth.js'
 import { databaseFilename, defaultDataDir, fixtureDataDir } from './database.js'
 import { prepareAudience } from './yearbook-api.js'
-import { revisionPath, variantEntries, verifiedFile } from './photo-storage.js'
+import { revisionPath, mediaFiles, verifiedFile } from './photo-storage.js'
 
 function openExisting(dataDir, readOnly = true) {
   const filename = pathToFileURL(resolve(dataDir, databaseFilename))
@@ -80,19 +80,29 @@ async function copyPhotoRevisions(snapshot, source, destination) {
   const revisions = new Map()
   const remember = photo => revisions.set([photo.year, photo.id, photo.revision].join('/'), photo)
   for (const photo of live) remember(photo)
+  if (snapshot.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'videos' AND type = 'table'").get()) {
+    for (const video of snapshot.prepare('SELECT * FROM videos').iterate()) remember(video)
+  }
   for (const job of snapshot.prepare('SELECT year, prior FROM photo_jobs WHERE rolled_back = 0').iterate()) {
-    for (const { photos } of JSON.parse(job.prior)) {
+    for (const { photos, video } of JSON.parse(job.prior)) {
+      if (video) remember({ ...video, year: job.year })
       for (const photo of photos) {
         if (photo.revision) remember({ ...photo, year: job.year })
       }
     }
   }
-  for (const { year, id, revision, variants } of revisions.values()) {
+  for (const media of revisions.values()) {
+    const { year, id, revision } = media
     const from = revisionPath(source, year, id, revision)
     const to = revisionPath(destination, year, id, revision)
     await mkdir(to, { recursive: true, mode: 0o700 })
-    for (const info of variantEntries(variants)) {
-      await writeFile(join(to, info.file), await verifiedFile(from, info), { flag: 'wx', mode: 0o600 })
+    for (const info of mediaFiles(media)) {
+      if (media.variants) {
+        await writeFile(join(to, info.file), await verifiedFile(from, info), { flag: 'wx', mode: 0o600 })
+      } else {
+        await copyFile(join(from, info.file), join(to, info.file))
+        await verifiedFile(to, info)
+      }
     }
   }
 }

@@ -27,6 +27,10 @@ display_name: ""
 
 %% Optional plain text about the year. Leave blank lines between paragraphs. %%
 
+## Video
+
+%% Optional. To show a native player in place of the blurb, put one embed on its own line below this comment, e.g. ![[photos/person-01/highlights.mp4]]. Match your ID and filename exactly. Leave your blurb above to show it when the embed is removed. %%
+
 ## Profile photo
 
-%% Enter one filename, e.g. portrait.jpg or ![[portrait.jpg]]. It resolves inside photos/<person_id>/. Every other photo in the folder appears in filename order. MP4 and MOV videos are skipped. Use 01-, 02-, etc. for custom order. %%
+%% Enter one filename, e.g. portrait.jpg or ![[portrait.jpg]]. It resolves inside photos/<person_id>/. Every other photo in the folder appears in filename order. Unlinked MP4 files and all MOV files are skipped. Use 01-, 02-, etc. for custom order. %%

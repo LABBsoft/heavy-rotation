@@ -4,7 +4,7 @@ import { copyFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { defaultDataDir, openDatabase } from './database.js'
-import { digest, photoFormats, revisionPath, uuidPattern, variantEntries, verifiedFile } from './photo-storage.js'
+import { digest, mediaFiles, photoFormats, revisionPath, uuidPattern, variantEntries, verifiedFile } from './photo-storage.js'
 
 export function readTarget(db, year, person) {
   const photos = db.prepare(`
@@ -27,7 +27,15 @@ export function readTarget(db, year, person) {
   }
   const version = db.prepare('SELECT version FROM photo_target_versions WHERE year = ? AND person_id = ?')
     .get(year, person)?.version ?? null
-  return { photos, name, submission, favourites, version }
+  const video = db.prepare('SELECT id, revision, bytes, checksum FROM videos WHERE year = ? AND person_id = ?')
+    .get(year, person)
+  return { photos, name, submission, favourites, version, ...(video && { video }) }
+}
+
+function replaceVideo(db, year, person, video) {
+  db.prepare('DELETE FROM videos WHERE year = ? AND person_id = ?').run(year, person)
+  if (video) db.prepare('INSERT INTO videos VALUES (?, ?, ?, ?, ?, ?)')
+    .run(year, person, video.id, video.revision, video.bytes, video.checksum)
 }
 
 export const targetDigest = target => digest(JSON.stringify(target))
@@ -74,7 +82,13 @@ export async function readJob(stage) {
     throw new Error('Invalid photo job')
   }
   const ids = new Set()
-  for (const { after } of job.changes) {
+  for (const { after, video } of job.changes) {
+    if (video != null) {
+      if (video.variants || ids.has(video.id)) throw new Error('Invalid video in job')
+      revisionPath(stage, job.year, video.id, video.revision)
+      mediaFiles(video)
+      ids.add(video.id)
+    }
     if (!Array.isArray(after) || !after.length || new Set(after.map(photo => photo.key)).size !== after.length) {
       throw new Error('Invalid photo order in job')
     }
@@ -110,13 +124,13 @@ async function fileIsVerified(directory, info) {
 async function requiredFiles(job, stage, dataDir) {
   const needed = []
   const incoming = join(dataDir, 'photo-staging', job.id)
-  for (const { after } of job.changes) {
-    for (const photo of after) {
+  for (const { after, video } of job.changes) {
+    for (const photo of video ? [...after, video] : after) {
       if (!photo.revision) continue
       const live = revisionPath(dataDir, job.year, photo.id, photo.revision)
       const pending = revisionPath(incoming, job.year, photo.id, photo.revision)
       const source = revisionPath(stage, job.year, photo.id, photo.revision)
-      for (const info of variantEntries(photo.variants)) {
+      for (const info of mediaFiles(photo)) {
         if (!await fileIsVerified(live, info) && !await fileIsVerified(pending, info)) {
           needed.push({ source, pending, info })
         }
@@ -128,12 +142,12 @@ async function requiredFiles(job, stage, dataDir) {
 
 async function install(job, dataDir) {
   const incoming = join(dataDir, 'photo-staging', job.id)
-  for (const { after } of job.changes) {
-    for (const photo of after) {
+  for (const { after, video } of job.changes) {
+    for (const photo of video ? [...after, video] : after) {
       if (!photo.revision) continue
       const live = revisionPath(dataDir, job.year, photo.id, photo.revision)
       const pending = revisionPath(incoming, job.year, photo.id, photo.revision)
-      const files = variantEntries(photo.variants)
+      const files = mediaFiles(photo)
       const verify = directory => Promise.all(files.map(info => verifiedFile(directory, info)))
       try {
         await verify(live)
@@ -201,10 +215,11 @@ function commitJob(db, job) {
       `).run(year, person, addition.blurb, year)
       writeSubmission(db, year, person, addition)
     }
-    for (const [index, { person, after, grantTo }] of job.changes.entries()) {
+    for (const [index, { person, after, grantTo, video }] of job.changes.entries()) {
       const grant = db.prepare('INSERT INTO grants VALUES (?, ?, ?)')
       for (const viewer of grantTo) grant.run(year, viewer, person)
       replacePhotos(db, year, person, after, prior[index].legacy)
+      if (video !== undefined) replaceVideo(db, year, person, video)
       setVersion(db, year, person, id)
     }
     const applied = job.changes.map(({ person }) => targetDigest(readTarget(db, year, person)))
@@ -265,10 +280,10 @@ export async function rollbackPhotos({ dataDir, id }) {
     const prior = JSON.parse(job.prior)
     const applied = JSON.parse(job.applied)
     const { year } = job
-    for (const { photos } of prior) {
-      for (const photo of photos.filter(photo => photo.revision)) {
+    for (const { photos, video } of prior) {
+      for (const photo of (video ? [...photos, video] : photos).filter(photo => photo.revision)) {
         const directory = revisionPath(dataDir, year, photo.id, photo.revision)
-        for (const info of variantEntries(photo.variants)) await verifiedFile(directory, info)
+        for (const info of mediaFiles(photo)) await verifiedFile(directory, info)
       }
     }
     db.exec('BEGIN IMMEDIATE')
@@ -284,6 +299,7 @@ export async function rollbackPhotos({ dataDir, id }) {
           blurb: before.submission.blurb,
           favourites: before.favourites.map(item => ({ ...item, type: item.kind })),
         })
+        replaceVideo(db, year, person, before.video)
         replacePhotos(db, year, person, before.photos, before.legacy)
       } else {
         const viewers = db.prepare('SELECT viewer_id FROM grants WHERE year = ? AND person_id = ?').all(year, person)

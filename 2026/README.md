@@ -2,6 +2,8 @@
 
 Develop and test locally. Push tested checkpoints to GitHub so you can switch machines. Reserve the next Fly.io deployment for final integration checks before publication.
 
+For an optional MP4 in place of a blurb, see [Optional video on Mac](../docs/2026-curator.md#optional-video-on-mac) for the note format, validation, conversion, deployment and upload commands.
+
 ## Local development
 
 For circular profile photos, see [Position circular portraits on macOS](../docs/2026-curator.md#position-circular-portraits-on-macos). Run `npm run portraits` to edit locally and `npm run upload` to sync after updating the server.

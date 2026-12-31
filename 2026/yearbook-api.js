@@ -54,6 +54,14 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
   const visibleRoster = prepareRoster('1')
   const groupRoster = prepareRoster('a.group_id = ?')
   const otherRoster = prepareRoster(otherPaths)
+  // Read-only audience previews can open snapshots that predate the video table.
+  const video = !includeUnpublished && prepare(`
+    SELECT v.id, v.revision, v.bytes FROM videos v
+    WHERE v.revision = ? AND v.year = ? AND EXISTS (
+      SELECT 1 FROM access_paths a
+      WHERE a.year = v.year AND a.person_id = v.person_id AND a.viewer_id = ?
+    )
+  `)
   const photo = prepare(`
     SELECT p.id, p.mime, p.bytes, f.revision, f.variants
     FROM photos p LEFT JOIN photo_files f USING (id)
@@ -74,6 +82,7 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
     roster(year, viewer, group) {
       return group === otherStars.id ? otherRoster.all(year, viewer) : groupRoster.all(year, viewer, group)
     },
+    video(year, viewer, revision) { return video && video.get(revision, year, viewer) },
     photo(year, viewer, id) {
       return photo.get(id, year, viewer)
     },
@@ -87,6 +96,8 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
     JOIN people p ON p.year = s.year AND p.id = s.person_id
     WHERE s.year = ? ORDER BY s.position
   `)
+  const submissionVideo = db.prepare('SELECT id, revision, bytes FROM videos WHERE year = ? AND revision = ?')
+  const profileVideo = db.prepare('SELECT revision FROM videos WHERE year = ? AND person_id = ?')
   const submissionPhoto = db.prepare(`
     SELECT p.id, p.mime, p.bytes, f.revision, f.variants
     FROM photos p JOIN submissions USING (year, person_id)
@@ -157,9 +168,10 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
     // Deduplicate by contributor ID before attaching photos and favourites.
     function profiles(rows) {
       return rows.map(({ id, name, blurb }) => {
+        const video = profileVideo.get(year, id)
         const images = photos.all(year, id)
         return {
-          name, blurb,
+          name, blurb, ...(video && { video: '/api/videos/' + video.revision }),
           favourites: favourites.all(year, id).map(({ title, kind, credit, note }) =>
             credit || note ? [title, kind, credit, note] : [title, kind]),
           photos: images.map(({ id }) => '/api/photos/' + id),
@@ -188,6 +200,31 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
       const rows = audience.roster(year, viewer, request.params.id)
       if (!rows.length) return reply.code(404).send()
       return profiles(rows)
+    }))
+    api.get('/videos/:revision', authorized((request, reply, { curator, viewer }) => {
+      const { revision } = request.params
+      const video = curator ? submissionVideo.get(year, revision) : audience.video(year, viewer, revision)
+      if (!video) return reply.code(404).send()
+      const { bytes, id } = video
+      reply.header('Accept-Ranges', 'bytes')
+      let start = 0, end = bytes - 1
+      const range = request.headers.range
+      if (range && !request.headers['if-range']) {
+        const match = /^bytes=(\d*)-(\d*)$/i.exec(range.trim())
+        if (!match || (!match[1] && !match[2])) {
+          return reply.code(416).header('Content-Range', 'bytes */' + bytes).send()
+        }
+        if (!match[1]) start = Math.max(0, bytes - Number(match[2]))
+        else {
+          start = Number(match[1])
+          if (match[2]) end = Math.min(end, Number(match[2]))
+        }
+        if (start > end) return reply.code(416).header('Content-Range', 'bytes */' + bytes).send()
+        reply.code(206).header('Content-Range', 'bytes ' + start + '-' + end + '/' + bytes)
+      }
+      const path = join(revisionPath(dataDir, year, id, revision), 'video.mp4')
+      reply.type('video/mp4').header('Content-Length', end - start + 1)
+      return reply.send(createReadStream(path, { start, end }))
     }))
     const servePhoto = authorized((request, reply, { curator, viewer }) => {
       const size = request.params.size ?? 'medium'

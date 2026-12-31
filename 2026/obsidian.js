@@ -52,7 +52,7 @@ export function parseNote(source, person) {
     if (heading) {
       current = heading[1]
       if (current === 'Gallery') continue
-      if (!['Top 10', 'Blurb', 'Profile photo'].includes(current) || sections.has(current)) {
+      if (!['Top 10', 'Blurb', 'Profile photo', 'Video'].includes(current) || sections.has(current)) {
         throw new Error('Unknown or repeated heading ' + current)
       }
       sections.set(current, [])
@@ -60,14 +60,20 @@ export function parseNote(source, person) {
     else if (current) sections.get(current).push(line)
     else if (line.trim()) throw new Error('Unexpected writing outside sections')
   }
-  if (sections.size !== 3) throw new Error('Expected Top 10, Blurb and Profile photo sections')
+  if (!['Top 10', 'Blurb', 'Profile photo'].every(key => sections.has(key))) throw new Error('Expected Top 10, Blurb and Profile photo sections')
   const section = key => sections.get(key).join('\n').trim()
+  const clip = sections.has('Video') && section('Video')
+  const video = clip ? clip.match(/^!\[\[(photos\/[a-z0-9-]+\/[^/\\:|#\[\]\x00-\x1f]+\.mp4)\]\]$/i)?.[1] : null
+  if (clip && !video?.startsWith('photos/' + person + '/')) {
+    throw new Error('Video needs one embed like ![[photos/' + person + '/highlights.mp4]]')
+  }
   const profile = section('Profile photo')
   const embed = profile.match(/^!\[\[([^\[\]|#\\\n]+)\]\]$/)
   if (!embed && !/^[^/\\:\[\]|#\n]+\.(?:jpe?g|png|webp|hei[cf])$/i.test(profile)) {
     throw new Error('Profile photo needs one filename or embed, e.g. portrait.jpg or ![[portrait.jpg]]')
   }
   return {
+    video,
     portrait: embed?.[1] ?? profile,
     submission: { name: meta.display_name.trim(), blurb: section('Blurb'), favourites: ranking(section('Top 10')) },
   }
@@ -125,17 +131,17 @@ export async function convert(root, report = () => {}) {
     try {
       const person = file.slice(0, -3)
       await checkPath(join(root, file))
-      const { portrait, submission } = parseNote(await readFile(join(root, file), 'utf8'), person)
+      const { portrait, submission, video } = parseNote(await readFile(join(root, file), 'utf8'), person)
       const directory = join(root, 'photos', person)
       await checkPath(directory, true)
       const files = []
-      let videos = 0
+      const videos = []
       const unique = new Set()
       for (const name of (await readdir(directory)).sort()) {
         if (name === '.DS_Store' || name === 'Thumbs.db') continue
         await checkPath(join(directory, name))
         if (/\.(?:mp4|mov)$/i.test(name)) {
-          videos++
+          videos.push('photos/' + person + '/' + name)
           continue
         }
         const key = name.normalize().toLowerCase()
@@ -144,7 +150,12 @@ export async function convert(root, report = () => {}) {
         unique.add(key)
         files.push(name)
       }
-      if (videos) report(person + ': skipped ' + videos + ' video file(s) (MP4/MOV, local only)')
+      if (video && (!videos.includes(video) ||
+          videos.filter(path => path.normalize().toLowerCase() === video.normalize().toLowerCase()).length !== 1)) {
+        throw new Error('Missing or ambiguous Video file: ' + video)
+      }
+      const skipped = videos.length - Number(Boolean(video))
+      if (skipped) report(person + ': skipped ' + skipped + ' video file(s) (MP4/MOV, local only)')
       const prefix = 'photos/' + person + '/'
       const profile = files.find(name => [name, prefix + name, '2026/' + prefix + name].includes(portrait))
       if (!profile) throw new Error('Profile must match a still image in ' + prefix)
@@ -157,7 +168,7 @@ export async function convert(root, report = () => {}) {
         photos[0].frame = saved?.frame ?? saved
         if (saved?.hash) photos[0].frameHash = saved.hash
       }
-      contributors.push({ person, submission, updateSubmission: true, photos, order: photos.map(photo => photo.key) })
+      contributors.push({ person, video, submission, updateSubmission: true, photos, order: photos.map(photo => photo.key) })
     } catch (error) {
       throw new Error(file + ': ' + error.message)
     }

@@ -23,6 +23,7 @@ if (invitation !== null) history.replaceState(null, '', '/2026/')
 const linkPrompt = 'Open your personal invitation to enter. Ask the curator if you need a link.'
 
 function show(view, focus) {
+  if (view !== reader) feed.querySelector('video')?.pause()
   for (const el of [cover, skyMap, reader, gallery]) el.hidden = el !== view
   $('#app').classList.toggle('sky', view === skyMap)
   logout.hidden = destinations.hidden
@@ -246,7 +247,16 @@ function pick([title, category, artist, note], i) {
 }
 
 const mobile = matchMedia('(max-width:800px)')
+function releaseVideo() {
+  const video = feed.querySelector('video')
+  if (!video) return
+  video.pause()
+  video.removeAttribute('src')
+  video.load()
+}
+
 function openList(index) {
+  releaseVideo()
   active = index
   map.querySelectorAll('.member')[index].classList.add('seen')
   const person = members[index]
@@ -276,7 +286,15 @@ function openList(index) {
     $('.spread').style.display = 'block'
   }
   $('.opening h1').prepend(person.name)
-  $('.intro').textContent = person.blurb
+  if (person.video) {
+    const video = document.createElement('video')
+    video.controls = true
+    video.playsInline = true
+    video.preload = 'metadata'
+    video.setAttribute('aria-label', 'Video from ' + person.name)
+    video.src = person.video
+    $('.intro').replaceWith(video)
+  } else $('.intro').textContent = person.blurb
   $('.rule').hidden = !person.favourites.length
   $('.rule span').textContent = person.favourites.length === 10 ? 'My top ten' : 'My picks'
   const lists = feed.querySelectorAll('ol')
@@ -313,7 +331,7 @@ function step(direction) {
 }
 let start
 feed.addEventListener('touchstart', e => {
-  start = e.touches.length === 1 ? e.touches[0] : null
+  start = e.target.tagName !== 'VIDEO' && e.touches.length === 1 ? e.touches[0] : null
 }, { passive:true })
 feed.addEventListener('touchend', e => {
   if (!start || e.touches.length) return
@@ -324,6 +342,7 @@ feed.addEventListener('touchend', e => {
 })
 
 function leaveSky(message) {
+  releaseVideo()
   destinations.hidden = true
   members = []
   photos = []
@@ -354,7 +373,7 @@ window.addEventListener('pageshow', event => {
 })
 void restore()
 document.onkeydown = e => {
-  if ($('dialog[open]')) return
+  if ($('dialog[open]') || e.target.tagName === 'VIDEO') return
   if (e.key === 'Escape') {
     if (!reader.hidden) return $('#return').click()
     if (!skyMap.hidden) return $('#sky-back').click()

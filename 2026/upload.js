@@ -59,6 +59,7 @@ export async function upload(args, { run = fly, ask, log = console.log,
     if (dryRun) {
       const report = await preparePhotos({ data, root, dryRun, inventory: { edition: false, targets: [] }, onProgress })
       if (report.missing.length) throw new Error('Photos missing during validation')
+      for (const { person } of report.videos) log('Video validated: ' + person)
       log('Local validation passed. Photos checked: ' + report.new.length)
       return
     }
@@ -77,6 +78,7 @@ export async function upload(args, { run = fly, ask, log = console.log,
       log('Already up to date. Nothing uploaded.')
       return
     }
+    for (const { person, status } of report.videos) log('Video: ' + person + ' ' + status)
     log('Photos: ' + report.new.length + ' new, ' + report.changed.length + ' changed, ' +
       report.unchanged.length + ' unchanged.')
   }

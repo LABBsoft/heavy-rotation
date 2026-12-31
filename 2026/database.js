@@ -48,6 +48,12 @@ export function openDatabase(dataDir) {
         PRIMARY KEY (year, person_id, position),
         FOREIGN KEY (year, person_id) REFERENCES submissions ON DELETE CASCADE
       ) STRICT, WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS videos (
+        year INTEGER, person_id TEXT, id TEXT NOT NULL UNIQUE, revision TEXT NOT NULL UNIQUE,
+        bytes INTEGER NOT NULL CHECK (bytes > 0), checksum TEXT NOT NULL,
+        PRIMARY KEY (year, person_id),
+        FOREIGN KEY (year, person_id) REFERENCES submissions ON DELETE CASCADE
+      ) STRICT, WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS photos (
         id TEXT PRIMARY KEY, year INTEGER NOT NULL, person_id TEXT NOT NULL,
         position INTEGER NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL,

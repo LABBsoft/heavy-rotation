@@ -1,3 +1,4 @@
+import { prepareVideo } from './prepare-video.js'
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -147,9 +148,9 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
     }
   }
   const settings = JSON.stringify({ pipeline: 1, single: Boolean(single), versions: sharp.versions })
-  const report = { new: [], changed: [], unchanged: [], missing: [], removed: [] }
+  const report = { videos: [], new: [], changed: [], unchanged: [], missing: [], removed: [] }
   const job = { id: randomUUID(), year: data.year, edition, flyTarget, changes: [] }
-  const total = contributors.reduce((count, entry) => count + entry.photos.length, 0)
+  const total = contributors.reduce((count, entry) => count + entry.photos.length + Number(Boolean(!photosOnly && entry.video)), 0)
   let current = 0
   if (!dryRun) await mkdir(stage, { mode: 0o700 })
   for (const [index, entry] of contributors.entries()) {
@@ -171,6 +172,21 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
             credit !== (item.credit ?? '') || note !== (item.note ?? '')
         })
       if (target.submission && (changed || target.submission.blurb !== next.blurb)) edit = next
+    }
+    // Explicit null removes a clip. Older manifests and photo-only edits leave it alone.
+    let video
+    if (!photosOnly && entry.video !== undefined && (entry.video !== null || target.video)) {
+      if (flyTarget && !inventory.videos) throw new Error('Deploy the updated server before uploading video')
+      if (entry.video !== null) {
+        current++
+        onProgress?.(current, total, entry.video)
+      }
+      const next = entry.video === null ? null : await prepareVideo({
+        root, person, source: entry.video, stage, year: data.year, dryRun, previous: target.video,
+      })
+      const status = !next ? 'removed' : !target.video ? 'new' : next === target.video ? 'unchanged' : 'changed'
+      report.videos.push({ person, status })
+      if (status !== 'unchanged') video = next
     }
     const byKey = new Map(before.map(photo => [photo.key, photo]))
     const frames = new Map()
@@ -238,8 +254,8 @@ export async function preparePhotos({ manifest, stage, dataDir, person, photosOn
       const frame = frames.get(key) === undefined ? previous.get(photo.id) : frames.get(key)
       return frame ? { ...photo, frame } : photo
     })
-    if (addition || edit || JSON.stringify(after) !== JSON.stringify(before)) {
-      job.changes.push({ person, expected: targetDigest(target), after, addition, edit, grantTo: addition ? entry.grantTo ?? [] : [] })
+    if (video !== undefined || addition || edit || JSON.stringify(after) !== JSON.stringify(before)) {
+      job.changes.push({ person, video, expected: targetDigest(target), after, addition, edit, grantTo: addition ? entry.grantTo ?? [] : [] })
     }
   }
   if (!dryRun && !report.missing.length) {

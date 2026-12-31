@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { readFile, lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -45,10 +46,29 @@ export function variantEntries(variants) {
   })
 }
 
+export async function fileDigest(path) {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(path)) hash.update(chunk)
+  return hash.digest('hex')
+}
+
+export function mediaFiles(media) {
+  if (media.variants) return variantEntries(media.variants)
+  const { bytes, checksum } = media
+  if (!Number.isSafeInteger(bytes) || bytes <= 0 || !/^[a-f0-9]{64}$/.test(checksum)) {
+    throw new Error('Invalid video metadata')
+  }
+  return [{ file: 'video.mp4', bytes, checksum }]
+}
+
 export async function verifiedFile(directory, info) {
   const file = join(directory, info.file)
   const stat = await lstat(file)
   if (!stat.isFile() || stat.size !== info.bytes) throw new Error('Invalid photo file ' + file)
+  if (info.file === 'video.mp4') {
+    if (await fileDigest(file) !== info.checksum) throw new Error('Checksum mismatch for ' + file)
+    return
+  }
   const bytes = await readFile(file)
   if (digest(bytes) !== info.checksum) throw new Error('Checksum mismatch for ' + file)
   return bytes
