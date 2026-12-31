@@ -149,3 +149,13 @@ test('shared gallery skips portraits, follows attribution and restores the origi
   assert.equal(feed.scrollTop, 530)
   assert.deepEqual(opener.focused, { preventScroll: true })
 })
+
+test('gallery stacks keep contributors with identical display names separate', () => {
+  const photo = { ...small, role: 'gallery' }
+  const photos = galleryPhotos([
+    { name: 'Sam', photoDetails: [photo, photo] },
+    { name: 'Alex', photoDetails: [] },
+    { name: 'Sam', photoDetails: [photo] },
+  ])
+  assert.deepEqual(photos.map(photo => photo.contributor), [0, 0, 2])
+})

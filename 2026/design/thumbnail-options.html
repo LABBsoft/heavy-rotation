@@ -1,0 +1,38 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Heavy Rotation • Desktop artwork options</title>
+<style>
+@font-face{font-family:Anton;src:url('../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2')}
+@font-face{font-family:Plex;src:url('../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+*{box-sizing:border-box}body{margin:0;background:#13131d;color:#fff6e5;font:14px Plex,monospace;padding:22px}header,nav,h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:20px}h1,h2{font-weight:400;margin:0}h1{font:26px Anton}button{font:inherit;cursor:pointer;color:inherit;background:none;border:1px solid #777683;border-radius:4px;padding:8px 12px}button[aria-pressed=true]{background:#fff6e5;color:#101018}main{display:grid;grid-template-columns:1fr 1fr;gap:24px}section{min-width:0;container-type:inline-size}h2{font:20px Plex;margin-bottom:12px}h2 b{color:#ff7849;font-weight:400}article{background:#fff6e5;color:#101018;padding:0 2cqw}
+.row{display:grid;grid-template-areas:"rank art title meta";grid-template-columns:7% 6.5% 1fr 25%;gap:1.4cqw;align-items:center;height:9.2cqw;position:relative}
+.row+.row{border-top:1px solid #15141855}
+.rank{grid-area:rank;color:#d6360c;font:2.56cqw Anton}
+.title{grid-area:title;font:2.7cqw/1.15 Anton}
+.meta{grid-area:meta;font:1.28cqw/1.25 Plex}
+small{display:block;font-size:1cqw;letter-spacing:.11em;margin-bottom:.36cqw;text-transform:uppercase;opacity:.76}
+img{grid-area:art;max-width:6.1cqw;max-height:6.1cqw;justify-self:center;box-shadow:0 1px 3px #10101829}
+.s2 .row{grid-template-areas:"rank title meta art";grid-template-columns:7% 1fr 25% 6.5%}
+.s3 .row{grid-template-areas:"rank title art meta";grid-template-columns:7% 1fr 6.5% 25%}
+.s4 .row{grid-template-areas:"rank title meta";grid-template-columns:7% 1fr 25%}
+.s4 img{grid-area:auto;position:absolute;right:30%;max-height:14cqw;max-width:14cqw;top:50%;transform:translateY(-50%) rotate(-5deg);opacity:0;pointer-events:none;z-index:2;box-shadow:0 .5cqw 1cqw #20151544;transition:opacity .14s}
+.s4 .row:where(:hover,:focus-visible,.demo) img{opacity:1}
+.s4 .row:has(img){cursor:zoom-in}
+body.full main{grid-template-columns:1fr}p{color:#d3d1d9;line-height:1.6}
+@media(max-width:950px){main{grid-template-columns:1fr}h2{font-size:16px}}
+body.sheet header,body.sheet p,body.sheet .row:nth-child(-n+2){display:none}
+body.sheet{padding:24px}
+</style>
+<header><h1>Heavy Rotation / Desktop artwork</h1><nav><button id="wide" aria-pressed=false>Full width</button><button id="more" aria-pressed=false>More artwork</button><button id="pin" aria-pressed=true>Pin preview</button></nav></header>
+<main></main><p>Turn off “Pin preview” to try option 4 with a mouse or keyboard. “More artwork” swaps in a sample list with covers on every row.</p>
+<script>
+const rows=[['Frieren Season 2','Anime','Kanehito Yamada'],['Search Engine','Podcast','PJ Vogt'],['The Way of Kings','Book','Brandon Sanderson'],['Expedition 33','Game','Sandfall Interactive','023'],['If Books Could Kill','Podcast','Michael Hobbes & Peter Shamshiri']]
+const extra=[['I let the sun back in','Album','Kid Apollo','003'],['timeskip','Album','emorave','010'],['Chronovisor','Movie','Jack Auen & Kevin Walker','047'],rows[3],['I Feel Fantastic','Song','Jonathan Coulton','081']]
+const active=b=>b.getAttribute('aria-pressed')==='true'
+const [wide,more,pin]=document.querySelectorAll('button')
+function draw(){
+document.body.classList.toggle('full',active(wide))
+document.querySelector('main').innerHTML=['Dedicated column','Far right','Before credits','Hover preview'].map((label,k)=>`<section class="s${k+1}"><h2><b>0${k+1}</b> ${label}</h2><article>${(active(more)?extra:rows).map(([title,type,credit,file],i)=>`<div class="row ${active(pin)&&i===3?'demo':''}" ${k===3&&file?'tabindex="0"':''}><div class="rank">${String(i+6).padStart(2,'0')}</div><div class="title">${title}</div><div class="meta"><small>${type}</small>${credit}</div>${file?'<img alt="" src="../thumbnails/'+file+'.webp">':''}</div>`).join('')}</article></section>`).join('')
+}
+for(const b of [wide,more,pin])b.onclick=()=>{b.setAttribute('aria-pressed',!active(b));draw()}
+if(location.hash==='#sheet')document.body.classList.add('sheet')
+draw()
+</script></html>

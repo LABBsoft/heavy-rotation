@@ -17,5 +17,6 @@ COPY 2026/portrait-frame.js 2026/server.js 2026/database.js 2026/yearbook-api.js
 COPY 2026/fly-photos.js 2026/publish-photos.js 2026/curator.js 2026/invite.js 2026/preview.js ./
 # Verify the production dependency tree without starting the server or touching /data.
 RUN node --input-type=module -e "import './server.js'; import './fly-photos.js'; import './curator.js'; import './invite.js'; import './preview.js'"
+COPY 2026/thumbnails ./thumbnails
 EXPOSE 8080
 CMD ["node", "server.js"]

@@ -1,7 +1,7 @@
 export function galleryPhotos(members) {
-  return members.flatMap(person => person.photoDetails
+  return members.flatMap((person, contributor) => person.photoDetails
     .filter(photo => photo.role === 'gallery')
-    .map(photo => ({ ...photo, name: person.name })))
+    .map(photo => ({ ...photo, name: person.name, contributor })))
 }
 
 export function photoViewer(dialog, feed) {

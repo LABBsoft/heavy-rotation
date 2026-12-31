@@ -109,7 +109,8 @@
       ],
       "photos": [
         "alex.png",
-        "alex-night.png"
+        "alex-night.png",
+        "mobile/alex.jpg"
       ]
     },
     {
@@ -117,7 +118,9 @@
       "blurb": "The garden finally grew tomatoes.",
       "favourites": [],
       "photos": [
-        "sam.png"
+        "sam.png",
+        "mobile/sam.jpg",
+        "mobile/dad.jpg"
       ]
     },
     {
@@ -125,7 +128,8 @@
       "blurb": "I joined the neighbourhood radio club.",
       "favourites": [],
       "photos": [
-        "priya.png"
+        "priya.png",
+        "mobile/priya.jpg"
       ]
     },
     {

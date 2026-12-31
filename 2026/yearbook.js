@@ -7,6 +7,7 @@ const $ = s => document.querySelector(s)
 const cover = $('#cover'), reader = $('#reader')
 const feed = $('#feed'), map = $('#map')
 const gallery = $('#gallery'), tiles = $('#tiles')
+const galleryToggle = $('#gallery-toggle')
 const destinations = $('#destinations')
 const openPhoto = photoViewer($('#photo-viewer'), document.scrollingElement)
 const skyMap = $('#constellation')
@@ -23,6 +24,7 @@ if (invitation !== null) history.replaceState(null, '', '/2026/')
 const linkPrompt = 'Open your personal invitation to enter. Ask the curator if you need a link.'
 
 function show(view, focus) {
+  $('.swipe-hint')?.remove()
   if (view !== reader) feed.querySelector('video')?.pause()
   for (const el of [cover, skyMap, reader, gallery]) el.hidden = el !== view
   $('#app').classList.toggle('sky', view === skyMap)
@@ -196,8 +198,8 @@ function openSky(index) {
   star?.scrollIntoView({block:'center'})
 }
 $('#friends').onclick = () => openSky()
-$('#return').onclick = () => openSky(active)
-$('#sky-back').onclick = $('#home').onclick = () => show(cover, $('#friends'))
+$('#home').onclick = () => openSky(active)
+$('#sky-back').onclick = () => show(cover, $('#friends'))
 
 function shot(collection, index, name) {
   const photo = collection[index]
@@ -206,31 +208,71 @@ function shot(collection, index, name) {
   image.loading = 'lazy'
   button.append(image)
   const prefix = number(index + 1) + ' / '
-  if (!name) {
-    const caption = element('span', 'cap micro', prefix)
-    caption.append(displayName(photo.name))
-    button.append(caption)
-  }
   button.setAttribute('aria-label', 'Open photo ' + prefix + (name ?? photo.name))
   button.onclick = () => openPhoto(name ?? photo.name, collection, index, button)
   return button
 }
 
-function rollTile(roll, index, name) {
-  const tile = element('div', 'roll-tile')
-  const download = element('a', 'micro', '↓')
-  download.download = ''
-  download.href = roll[index].download
-  download.setAttribute('aria-label', 'Download photo ' + (index + 1) + ' from ' + name)
-  tile.append(shot(roll, index, name), download)
-  return tile
+function renderGallery() {
+  const groups = new Map()
+  const items = photos.map((photo, index) => {
+    const tile = element('div', 'tile')
+    tile.append(shot(photos, index))
+    const caption = element('span', 'cap micro', number(index + 1) + ' / ')
+    caption.append(displayName(photo.name))
+    tile.append(caption)
+    // Names can repeat, so group by the contributor's position in this roster.
+    if (!groups.has(photo.contributor)) groups.set(photo.contributor, [])
+    groups.get(photo.contributor).push(tile)
+    return tile
+  })
+  tiles.replaceChildren(...items)
+
+  const toggles = []
+  function updateAll() {
+    galleryToggle.textContent = toggles.some(toggle => toggle.expanded) ? 'Collapse all' : 'Expand all'
+  }
+  for (const [contributor, group] of groups) {
+    if (group.length === 1) continue
+    const [coverTile, ...rest] = group
+    const caption = coverTile.querySelector('.cap')
+    const button = element('button', 'stack-toggle micro')
+    const count = element('span', 'stack-count', group.length + ' photos')
+    caption.replaceWith(button)
+    button.append(count, caption)
+    button.setAttribute('aria-label', members[contributor].name + ' · ' + group.length + ' photos')
+    const toggle = {
+      expanded: true,
+      set(expanded) {
+        this.expanded = expanded
+        button.setAttribute('aria-expanded', String(expanded))
+        coverTile.classList.toggle('stacked', !expanded)
+        // Keep the mosaic's nth-child sizing tied to visible tiles.
+        if (expanded) coverTile.after(...rest)
+        else rest.forEach(tile => tile.remove())
+      }
+    }
+    button.setAttribute('aria-expanded', 'true')
+    button.onclick = () => {
+      toggle.set(!toggle.expanded)
+      updateAll()
+    }
+    toggles.push(toggle)
+  }
+  galleryToggle.hidden = !toggles.length
+  galleryToggle.onclick = () => {
+    const expand = !toggles.some(toggle => toggle.expanded)
+    for (const toggle of toggles) if (toggle.expanded !== expand) toggle.set(expand)
+    updateAll()
+  }
+  updateAll()
 }
 
 function openGallery(source) {
   gallerySource = source
   if (!tiles.childElementCount) {
     $('#photo-count').textContent = photos.length ? photos.length + (photos.length === 1 ? ' photo' : ' photos') : 'No shared photos yet'
-    tiles.replaceChildren(...photos.map((_, i) => shot(photos, i)))
+    renderGallery()
   }
   show(gallery, $('#gallery-back'))
 }
@@ -242,11 +284,19 @@ $('#gallery-back').onclick = () => {
   gallerySource = null
 }
 
-function pick([title, category, artist, note], i) {
+function pick([title, category, artist, note], i, thumbnail) {
   const row = element('li', i ? 'pick' : 'pick lead')
   const credit = element('div', 'credit')
   credit.append(element('small', '', category), artist || '')
   const details = element('div', '')
+  if (thumbnail) {
+    const image = portrait(thumbnail)
+    image.className = 'pick-thumbnail'
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    image.addEventListener('error', () => image.remove(), { once: true })
+    details.append(image)
+  }
   details.append(element('h3', '', title))
   row.append(element('span', 'rank', number(i + 1)), details)
   if (i) row.append(credit)
@@ -256,6 +306,15 @@ function pick([title, category, artist, note], i) {
 }
 
 const mobile = matchMedia('(max-width:800px)')
+let swipeHintShown = false
+function showSwipeHint() {
+  if (swipeHintShown || members.length < 2 || !matchMedia('(any-pointer: coarse)').matches) return
+  swipeHintShown = true
+  const hint = element('div', 'swipe-hint micro', 'Swipe to navigate')
+  reader.append(hint)
+  setTimeout(() => hint.remove(), 4000)
+}
+
 function releaseVideo() {
   const video = feed.querySelector('video')
   if (!video) return
@@ -284,7 +343,7 @@ function openList(index) {
       </div>
     </div>
     <ol start="4"></ol>
-    <div class="bottom row micro"><button>← Your sky</button><button></button></div>`
+    <div class="bottom row micro"><button></button></div>`
   const button = $('.portrait')
   if (profile) {
     button.append(portrait(profile.medium, 'Enlarge portrait of ' + person.name))
@@ -295,6 +354,9 @@ function openList(index) {
     $('.spread').style.display = 'block'
   }
   $('.opening h1').prepend(displayName(person.name))
+  const intro = $('.intro')
+  intro.textContent = person.blurb
+  intro.hidden = !person.blurb
   if (person.video) {
     const video = document.createElement('video')
     video.controls = true
@@ -302,12 +364,12 @@ function openList(index) {
     video.preload = 'metadata'
     video.setAttribute('aria-label', 'Video from ' + person.name)
     video.src = person.video
-    $('.intro').replaceWith(video)
-  } else $('.intro').textContent = person.blurb
+    intro.after(video)
+  }
   $('.rule').hidden = !person.favourites.length
   $('.rule span').textContent = person.favourites.length === 10 ? 'My top ten' : 'My picks'
   const lists = feed.querySelectorAll('ol')
-  person.favourites.forEach((f, i) => lists[i < 3 ? 0 : 1].append(pick(f, i)))
+  person.favourites.forEach((f, i) => lists[i < 3 ? 0 : 1].append(pick(f, i, person.thumbnailUrls?.[i])))
   if (roll.length) {
     const section = element('div', 'photos')
     const text = element('div', '')
@@ -317,20 +379,21 @@ function openList(index) {
     credit.append(displayName(person.name))
     text.append(credit,
       element('h2', '', roll.length + (roll.length === 1 ? ' photograph' : ' photographs')), link)
-    section.append(rollTile(roll, 0, person.name), text)
+    section.append(shot(roll, 0, person.name), text)
     $('.bottom').before(section)
     if (roll.length > 1) {
       const rest = element('div', 'roll')
-      roll.slice(1).forEach((_, i) => rest.append(rollTile(roll, i+1, person.name)))
+      roll.slice(1).forEach((_, i) => rest.append(shot(roll, i+1, person.name)))
       section.after(rest)
     }
   }
-  $('.bottom button').onclick = () => openSky(active)
-  const forward = $('.bottom button:last-child')
+  const forward = $('.bottom button')
   forward.replaceChildren('Next / ', displayName(next.name), ' →')
-  forward.hidden = $('#next').hidden = members.length === 1
+  $('#next').replaceChildren('Next / ', displayName(next.name), ' →')
+  $('.bottom').hidden = $('#next').hidden = members.length === 1
   forward.onclick = $('#next').onclick = () => step(1)
   show(reader, feed)
+  showSwipeHint()
 }
 
 mobile.onchange = () => {
@@ -355,6 +418,7 @@ feed.addEventListener('touchend', e => {
 function leaveSky(message) {
   releaseVideo()
   destinations.hidden = true
+  galleryToggle.onclick = null
   members = []
   photos = []
   gallerySource = null
@@ -386,7 +450,7 @@ void restore()
 document.onkeydown = e => {
   if ($('dialog[open]') || e.target.tagName === 'VIDEO') return
   if (e.key === 'Escape') {
-    if (!reader.hidden) return $('#return').click()
+    if (!reader.hidden) return $('#home').click()
     if (!skyMap.hidden) return $('#sky-back').click()
     if (!gallery.hidden) return $('#gallery-back').click()
   }

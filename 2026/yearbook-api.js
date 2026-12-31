@@ -1,6 +1,7 @@
 import { registerAuth, year } from './auth.js'
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { hasHiRes, photoFormats, resolvedVariant, revisionPath } from './photo-storage.js'
 
 const otherStars = { id: 'other-stars', name: 'Other Stars', seed: 173, tint: '#ffcdf0' }
@@ -89,7 +90,33 @@ export function prepareAudience(db, { includeUnpublished = false } = {}) {
   }
 }
 
+// Artwork is edition data, separate from submitted photos. Keep the index server-side
+// so unauthenticated visitors cannot enumerate private picks.
+const thumbnailKey = ({ title, kind, credit }) => JSON.stringify(
+  [kind, title, credit === '-' ? '' : credit ?? ''].map(value => value.trim().toLowerCase())
+)
+
+function loadThumbnails(dataDir) {
+  const directories = [join(dataDir, 'thumbnails'), fileURLToPath(new URL('./thumbnails/', import.meta.url))]
+  const index = new Map()
+  for (const directory of directories) {
+    const path = join(directory, 'manifest.json')
+    if (!existsSync(path)) continue
+    for (const entry of JSON.parse(readFileSync(path, 'utf8'))) {
+      if (!/^\d{3}\.webp$/.test(entry.file)) continue
+      const file = join(directory, entry.file)
+      if (!existsSync(file)) continue
+      for (const alias of entry.aliases) {
+        const key = thumbnailKey(alias)
+        if (!index.has(key)) index.set(key, { name: entry.file, file })
+      }
+    }
+  }
+  return index
+}
+
 export function registerYearbook(app, db, { testViewers, production, dataDir }) {
+  const thumbnails = loadThumbnails(dataDir)
   const audience = prepareAudience(db)
   // Group IDs can be generated. Require one exact name match across the edition.
   const deadlockMember = db.prepare(`
@@ -180,11 +207,17 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
       return rows.map(({ id, name, blurb }) => {
         const video = profileVideo.get(year, id)
         const images = photos.all(year, id)
+        const picks = favourites.all(year, id)
+        const thumbnailUrls = picks.map(pick => {
+          const thumbnail = thumbnails.get(thumbnailKey(pick))
+          return thumbnail ? '/api/2026/thumbnails/' + thumbnail.name : null
+        })
         return {
           name: useAlias && id === 'luciano-abbott' ? 'lalo' : name,
           blurb, ...(video && { video: '/api/videos/' + video.revision }),
-          favourites: favourites.all(year, id).map(({ title, kind, credit, note }) =>
+          favourites: picks.map(({ title, kind, credit, note }) =>
             credit || note ? [title, kind, credit, note] : [title, kind]),
+          ...(thumbnailUrls.some(Boolean) && { thumbnailUrls }),
           photos: images.map(({ id }) => '/api/photos/' + id),
           photoDetails: images.map(({ id, variants, frame }, position) => {
             const files = variants && JSON.parse(variants)
@@ -211,6 +244,18 @@ export function registerYearbook(app, db, { testViewers, production, dataDir }) 
       const rows = audience.roster(year, viewer, request.params.id)
       if (!rows.length) return reply.code(404).send()
       return profiles(rows, viewer)
+    }))
+    api.get('/2026/thumbnails/:name', authorized((request, reply, { curator, viewer }) => {
+      const { name } = request.params
+      if (!/^\d{3}\.webp$/.test(name)) return reply.code(404).send()
+      const roster = curator ? allSubmissions.all(year) : audience.visible(year, viewer)
+      for (const { id } of roster) {
+        for (const pick of favourites.all(year, id)) {
+          const thumbnail = thumbnails.get(thumbnailKey(pick))
+          if (thumbnail?.name === name) return reply.type('image/webp').send(createReadStream(thumbnail.file))
+        }
+      }
+      return reply.code(404).send()
     }))
     api.get('/videos/:revision', authorized((request, reply, { curator, viewer }) => {
       const { revision } = request.params

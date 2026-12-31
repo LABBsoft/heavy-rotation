@@ -26,3 +26,6 @@
 2026/public/**
 !2026/public/icon.svg
 !2026/public/orion.webp
+
+!2026/thumbnails/
+!2026/thumbnails/**

@@ -32,6 +32,7 @@ const clip = '\n## Video\n![[photos/test/show.mp4]]'
 
 test('video is optional, unique and scoped to a single MP4 in the contributor folder', () => {
   assert.equal(parseNote(note + clip, 'test').submission.blurb, '')
+  assert.equal(parseNote(note + 'Stored text' + clip, 'test').submission.blurb, 'Stored text')
   assert.equal(parseNote(note, 'test').video, null)
   for (const bad of [clip + clip, clip + '\nextra', ...['../show.mp4', 'show.mov', 'a/b.mp4',
     'show.mp4|100', 'show.mp4#time', '..\\show.mp4'].map(name => clip.replace('show.mp4', name)),
@@ -110,6 +111,7 @@ test('private video sync, playback, replacement, removal and restored rollback',
   assert.equal((await get(url, viewer, 'bytes=2-')).statusCode, 404)
   db.exec("INSERT INTO grants VALUES (2026,'guest','test')")
   assert.equal((await profile(viewer)).video, url)
+  assert.equal((await profile(viewer)).blurb, 'Stored text')
   for (const [range, start, end] of [['0-1', 0, 2], ['2-', 2, bytes.length], ['-5', bytes.length - 5, bytes.length]]) {
     const res = await get(url, viewer, 'bytes=' + range)
     assert.equal(res.statusCode, 206)

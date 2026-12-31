@@ -19,21 +19,10 @@ export function portraitLayout(count, width, height, diameter) {
   const labelWidth = Math.min(width - 8, Math.max(92, diameter + 16))
   const margin = labelWidth / 2 + 4
   const available = width - margin * 2
-  let figure = figures[count]
-  if (!figure) {
-    // Extend Orion with a continuous winding trail, adapting the number
-    // of stars per row to the space available.
-    figure = figures[9].slice()
-    const columns = Math.floor(available / gap) + 1
-    for (let i = 9; i < count; i++) {
-      const row = Math.floor((i - 9) / columns)
-      const col = (i - 9) % columns
-      const t = columns === 1 ? .5 : col / (columns - 1)
-      figure.push([row % 2 ? t : 1 - t, 1 + (row + 1 + .17 * Math.sin(i * 2)) * gap / 400, i === 9 ? 6 : i - 1])
-    }
-  }
-  const span = count > 9 ? available : Math.min(available, count * 135)
-  const rise = count > 9 ? 400 : Math.min(540, Math.max(200, height - gap), count * 100)
+  if (count > 9) return largeLayout(count, width, height, gap, labelWidth, diameter)
+  const figure = figures[count]
+  const span = Math.min(available, count * 135)
+  const rise = Math.min(540, Math.max(200, height - gap), count * 100)
   const points = figure.map(([x,y,...links]) => ({
     x: width / 2 + (x - .5) * span,
     y: (y + (count >= 8 ? .22 : 0)) * rise,
@@ -43,7 +32,6 @@ export function portraitLayout(count, width, height, diameter) {
   // those neighbours whose horizontal footprints would overlap.
   const ordered = [...points].sort((a,b) => a.y - b.y)
   let bottom = 0
-  // The trail reuses the same columns, so only keep the lowest star at each x.
   const lowest = new Map()
   for (const point of ordered) {
     for (const [x, y] of lowest) {
@@ -55,5 +43,44 @@ export function portraitLayout(count, width, height, diameter) {
   const top = ordered[0]?.y ?? 0
   const extent = bottom - top + gap
   for (const p of points) p.y += Math.max(0, height - extent) / 2 + diameter / 2 + 6 - top
+  return {points, labelWidth, height: Math.max(height, extent)}
+}
+
+// Balance the rows so a partial last row doesn't turn into a long tail.
+// Offset neighbouring rows and vary the heights within each row.
+function largeLayout(count, width, height, gap, labelWidth, diameter) {
+  const span = width - labelWidth - 8
+  const capacity = Math.floor(span / (labelWidth + 6)) + 1
+  const columns = Math.min(capacity, Math.max(2, Math.ceil(Math.sqrt(count * width / height))))
+  const rows = Math.max(3, Math.ceil(count / columns))
+  const jitter = gap / 4
+  const pitch = Math.max(gap + 2 * jitter, (height - gap - 2 * jitter) / (rows - 1))
+  const extent = (rows - 1) * pitch + 2 * jitter + gap
+  const top = Math.max(0, height - extent) / 2 + diameter / 2 + 6
+  const points = []
+  let previous = []
+  for (let row = 0; row < rows; row++) {
+    const size = Math.round((row + 1) * count / rows) - points.length
+    const step = Math.max(labelWidth + 6, span / (size - .5))
+    const slack = span - step * (size - 1)
+    const start = (width - span) / 2 + slack * (row % 2 ? .9 : .1)
+    const current = []
+    for (let col = 0; col < size; col++) {
+      const i = points.length
+      const x = start + col * step
+      const y = top + row * pitch + jitter * (1 + Math.sin(i * 2.4))
+      const links = []
+      if (row) {
+        const neighbours = [...previous].sort((a,b) =>
+          Math.abs(points[a].x - x) - Math.abs(points[b].x - x))
+        links.push(neighbours[0])
+        if (neighbours.length > 1 && (col + row) % 3 === 1) links.push(neighbours[1])
+      }
+      if (col && (!row || (col + row) % 3 === 0)) links.push(i - 1)
+      current.push(i)
+      points.push({x, y, links})
+    }
+    previous = current
+  }
   return {points, labelWidth, height: Math.max(height, extent)}
 }

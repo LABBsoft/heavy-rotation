@@ -132,8 +132,9 @@ test('local fixture viewers see only current, edition-scoped grants and membersh
   assert.deepEqual((await people(alex)).map(row => row.name), ['Alex Vale', 'Sam Brook'])
   const combined = await people(sam)
   assert.deepEqual(combined.map(row => row.name), ['Alex Vale', 'Sam Brook', 'Priya Moss'])
-  assert.equal(new Set(combined.flatMap(row => row.photos)).size, 4)
-  assert.equal(combined.flatMap(row => row.photoDetails).length, 4)
+  assert.equal(new Set(combined.flatMap(row => row.photos)).size, 8)
+  assert.equal(combined.flatMap(row => row.photoDetails).length, 8)
+  assert.deepEqual(galleryPhotos(combined).map(photo => photo.contributor), [0, 0, 1, 1, 2])
 
   const dadRoster = await roster('other-stars', dad)
   assert.deepEqual(dadRoster.map(person => person.name), ['Alex Vale', 'Sam Brook'])

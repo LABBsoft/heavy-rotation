@@ -31,3 +31,15 @@ test('seven portraits trace Orion with three diagonal belt stars', () => {
   assert.deepEqual(b.links, [2])
   assert.deepEqual(c.links, [3,1])
 })
+
+test('large constellations branch beyond the first nine portraits', () => {
+  for (const [width, height, diameter] of [[340, 640, 74], [1150, 600, 145]]) {
+    const {points} = portraitLayout(36, width, height, diameter)
+    const tail = points.slice(9)
+    assert.ok(tail.some(p => p.links.length > 1))
+    const degree = points.map(p => p.links.length)
+    for (const p of points) for (const j of p.links) degree[j]++
+    assert.ok(degree.slice(9).filter(n => n >= 3).length >= 5)
+    assert.ok(new Set(tail.map(p => Math.round(p.y / diameter))).size >= 3)
+  }
+})

@@ -2,7 +2,7 @@
 
 Develop and test locally. Push tested checkpoints to GitHub so you can switch machines. Reserve the next Fly.io deployment for final integration checks before publication.
 
-For an optional MP4 in place of a blurb, see [Optional video on Mac](../docs/2026-curator.md#optional-video-on-mac) for the note format, validation, conversion, deployment and upload commands.
+For an optional MP4 after the blurb, see [Optional video on Mac](../docs/2026-curator.md#optional-video-on-mac) for the note format, validation, conversion, deployment and upload commands.
 
 ## Local development
 
@@ -171,3 +171,21 @@ The four fictional profiles use Unsplash stock portraits. The names and recommen
 [Sam](https://images.unsplash.com/photo-1534528741775-53994a69daeb) ·
 [Priya](https://images.unsplash.com/photo-1531123897727-8f129e1688ce) ·
 [Dad](https://images.unsplash.com/photo-1506794778202-cad84cf45f1d)
+
+## Pick thumbnails
+
+The server reads `thumbnails/manifest.json` and the WebP files beside it at startup.
+The manifest maps title, category and credit aliases to shared artwork; multiple picks
+of the same work reuse one file. Source page and image URLs are recorded for review.
+The browser only receives thumbnail URLs for picks in its authorized roster. Missing
+or failed images leave the original text layout intact.
+
+Artwork is limited to 192 × 192 pixels, preserves aspect ratio and is lazy-loaded.
+Keep the manifest and image files together; restart the server after changing them.
+
+For Fly, either include the directory in the **production** Docker image (add
+`!2026/thumbnails/` and `!2026/thumbnails/**` to the root `.dockerignore` and add
+`COPY 2026/thumbnails ./thumbnails` in the final stage of the root Dockerfile), or
+place the directory at `/data/thumbnails` on the edition's mounted volume.
+The volume takes precedence over the bundled copy. The application code still
+needs to be deployed normally. Do not put this directory in Vite's public assets.
